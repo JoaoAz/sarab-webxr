@@ -10,6 +10,31 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+
+// Algumas digitalizações têm a malha cortada em muitas ilhas (costuras de uv) e a simplificação normal pára
+// longe do alvo; nesse caso usa-se a simplificação «sloppy», que ignora a topologia, e compactam-se os vértices.
+export async function sloppy(g, tris) {
+  await MeshoptSimplifier.ready;
+  const pos = Float32Array.from(g.attributes.position.array);
+  const [index] = MeshoptSimplifier.simplifySloppy(Uint32Array.from(g.index.array), pos, 3, null, Math.floor(tris) * 3, 1);
+  const remap = new Map(), keep = [];
+  const out = new Uint32Array(index.length);
+  for (let i = 0; i < index.length; ++i) {
+    let k = remap.get(index[i]);
+    if (k === undefined) { k = keep.length; remap.set(index[i], k); keep.push(index[i]); }
+    out[i] = k;
+  }
+  const h = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = g.getAttribute(name); if (!a) continue;
+    const n = a.itemSize, arr = new Float32Array(keep.length * n);
+    keep.forEach((v, i) => { for (let c = 0; c < n; ++c) arr[i * n + c] = a.array[v * n + c]; });
+    h.setAttribute(name, new THREE.BufferAttribute(arr, n));
+  }
+  h.setIndex(new THREE.BufferAttribute(out, 1));
+  return h;
+}
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'public', 'models', 'rocks');
@@ -89,6 +114,8 @@ function geometryOf(gltf, bins) {
   return mergeGeometries(parts, false);
 }
 
+if (process.argv[1]?.endsWith('fetch-rocks.mjs')) await main();
+async function main() {
 const slugs = await pick();
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
@@ -108,6 +135,7 @@ for (const slug of slugs) {
     if (before > TRIS) {
       const verts = g.attributes.position.count;
       g = await new SimplifyModifier().modify(g, Math.floor(verts * (1 - TRIS / before)));
+      if (g.index.count / 3 > TRIS * 1.4) g = await sloppy(g, TRIS);
     }
     g.computeVertexNormals();
     // Normaliza: base em y = 0, centrado em xz, tamanho máximo 1.
@@ -135,3 +163,4 @@ if (!index.length) throw new Error('nenhuma rocha descarregada');
 await writeFile(join(out, 'index.json'), JSON.stringify({ rocks: index }, null, 1));
 await writeFile(join(out, 'FONTE.txt'), index.map((r) => `Poly Haven (CC0): https://polyhaven.com/a/${r.slug}`).join('\n') + '\n');
 console.log(`Pronto: ${index.length} rochas em public/models/rocks/. Reinicia o Iniciar-VR.cmd.`);
+}

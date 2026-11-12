@@ -227,7 +227,7 @@ export class MonolithField {
     let seed = 90210;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const at = (t) => -timeline.travelled(t);
-    const CLEAR = 38;                           // nada a menos de 38 m do caminho: vê-se a forma, não a textura
+    const CLEAR = 24;                           // nada a menos de 38 m do caminho: vê-se a forma, não a textura
     const placed = [];
     const free = (x, z, r) => {
       if (Math.abs(x) - r < CLEAR) return false;
@@ -311,7 +311,7 @@ export class MonolithField {
         const size = s0 + (s1 - s0) * rnd();
         const r = size * footprint[type] + 0.5;
         const side = rnd() < 0.5 ? -1 : 1;
-        const x = side * (CLEAR + r + Math.pow(rnd(), 1.3) * 140);
+        const x = side * (CLEAR + r + Math.pow(rnd(), 1.3) * 80);
         const z = z1 + rnd() * len;
         const far = true;
         if (!free(x, z, r)) continue;

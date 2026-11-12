@@ -39,7 +39,9 @@ void main() {
   float back = 0.35 + 0.65 * max(dot(-V, uLightDir), 0.0);
   col += uLightColor * rim * back * 0.35 * (0.5 + 0.5 * max(dot(n, uLightDir), 0.0));
   col += uAmbientSky * rim * 0.12;
-  gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
+  col *= 1.35;
+  // O nevoeiro nunca apaga a pedra toda: fica ~15% do relevo para não ler como um recorte plano.
+  gl_FragColor = vec4(mix(applyFog(col, vWorld), col, 0.15), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -54,6 +56,9 @@ export async function loadScanRocks(base = 'models/rocks/') {
   const loader = new THREE.TextureLoader();
   const rocks = [];
   for (const e of index.rocks ?? []) {
+    if (e.tris > 30000) { console.warn('rocha pesada demais para o Quest, salto:', e.slug, e.tris); continue; }
+    // Lajes finas (faces de falésia digitalizadas só de um lado) leem como cartão recortado: fora.
+    if (e.dims && Math.min(...e.dims) / Math.max(...e.dims) < 0.2) { console.warn('rocha demasiado plana, salto:', e.slug); continue; }
     try {
       const buf = await (await fetch(base + e.slug + '.bin')).arrayBuffer();
       const v = e.verts, t = e.tris;
@@ -86,8 +91,11 @@ export class ScanRocks {
     for (const p of placements) {
       const k = Math.floor(rnd() * rocks.length), r = rocks[k];
       // Algumas mais altas do que largas (esticadas um pouco na vertical) para lerem como torres de pedra.
-      const stretch = 1 + rnd() * (p.monument ? 0.6 : 0.4);
-      const s = p.size / Math.max(r.dims[0], r.dims[1] * stretch, r.dims[2]);
+      // Largura até ~0,8 do tamanho; altura alvo 0,5–0,8 do tamanho (as digitalizações são mais largas do que
+      // altas), com a vertical esticada no máximo 1,8×.
+      const s = p.size * 0.8 / Math.max(r.dims[0], r.dims[2]);
+      const want = p.size * (0.5 + 0.3 * rnd());
+      const stretch = Math.min(1.8, Math.max(1, want / (r.dims[1] * s)));
       const yaw = rnd() * Math.PI * 2;
       const half = Math.max(r.dims[0], r.dims[2]) * s * 0.35;
       let ground = Infinity;

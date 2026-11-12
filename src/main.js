@@ -98,6 +98,7 @@ async function preload() {
     world = new World(renderer, timeline, { debugCubes: DEBUG || params.has('greybox') });
     if (params.has('grelha')) world.scene.add(diagGrid(1400, timeline.eyeHeight));
     world.attach(rig);
+    await world.monolitos.scanReady;   // rochas digitalizadas (se existirem) já carregadas antes de começar
     rig.onRecalibrate = (why) => log?.event('xr_recalibrate', currentT, currentXR, { why });
     audio.onStall = (state) => log?.event('audio_stall', currentT, currentXR, { state });
     world.terrain.loadMaps(ASSETS + 'textures/sand/', renderer).catch(() => {});   // CC0 opcionais (tools/fetch-textures.mjs)
