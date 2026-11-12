@@ -47,7 +47,7 @@ ${DUNES}
 ${FAMILY_DEFINES}
 ${GAZE}
 attribute vec4 aSeed;     // xyz: posição base na caixa (0..1), w: 0 poeira / 1 rajada
-uniform vec3 uCameraPos; uniform float uRealTime; uniform float uPixelScale; uniform float uAmount; uniform float uFall;
+uniform vec3 uCameraPos; uniform float uRealTime; uniform float uPixelScale; uniform float uAmount; uniform float uFall; uniform vec3 uWind; uniform vec4 uFlow;
 uniform vec4 uGust;       // xyz: ponto do chão para onde se olha, w: força da rajada
 varying float vAlpha; varying vec3 vWorld;
 const vec3 BOX = vec3(70.0, 14.0, 70.0);
@@ -55,12 +55,13 @@ void main() {
   vec3 p;
   float alpha;
   if (aSeed.w < 0.5) {
-    vec3 drift = vec3(1.4, 0.0, 0.4) * uRealTime + vec3(0.0, -uFall * uRealTime, 0.0);
+    // Vento acumulado (direção e velocidade ao ritmo da música), com um peso por grão.
+    vec3 drift = uWind * (0.35 + 0.5 * aSeed.z) + vec3(0.0, -uFall * uRealTime, 0.0);
     vec3 local = mod(aSeed.xyz * BOX + drift - uCameraPos, BOX) - BOX * 0.5;
     p = uCameraPos + local;
     float ground = duneHeight(p.xz);
     p.y = ground + mod(local.y + BOX.y * 0.5, BOX.y) * mix(0.35, 1.0, uFall);
-    alpha = uAmount * step(aSeed.x, uAmount * 0.8 + 0.2);
+    alpha = uAmount * step(aSeed.x, (uAmount * 0.8 + 0.2) * uFlow.x);
   } else {
     // Rajada: grãos que sobem em espiral a partir do ponto do chão para onde se olha.
     float cycle = fract(uRealTime * 0.5 + aSeed.y);
@@ -72,8 +73,8 @@ void main() {
   vWorld = p; vAlpha = alpha;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float size = aSeed.w < 0.5 ? 0.035 + 0.05 * aSeed.y : 0.02 + 0.02 * aSeed.y;
-  gl_PointSize = clamp(size * uPixelScale / max(-mv.z, 0.1), 1.0, 24.0);
+  float size = aSeed.w < 0.5 ? 0.02 + 0.028 * aSeed.y : 0.014 + 0.014 * aSeed.y;
+  gl_PointSize = clamp(size * uPixelScale / max(-mv.z, 0.1), 1.0, 14.0);
   vAlpha *= smoothstep(0.4, 2.0, -mv.z);
 }`;
 const DUST_FRAG = /* glsl */ `

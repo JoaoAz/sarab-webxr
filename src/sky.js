@@ -7,7 +7,7 @@ import { NOISE, GAZE, FAMILY_DEFINES } from './shaderlib.js';
 export const SKY_FUNCTION = /* glsl */ `
 uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGlow; uniform float uGlowHeight; uniform float uStars;
 uniform vec3 uAstroDir; uniform float uAstroSize; uniform vec3 uAstroColor; uniform float uAstroHalo; uniform vec3 uAstroKind;
-uniform vec3 uSecondDir; uniform float uSecondSize; uniform vec3 uSkyFog; uniform float uHaze; uniform float uSkyTime;
+uniform vec3 uSecondDir; uniform float uSecondSize; uniform vec3 uSkyFog; uniform float uHaze; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uSkyTime;
 uniform float uAstroGaze; uniform float uAstroFade; uniform float uAstroVeil;
 
 vec3 discCoords(vec3 dir, vec3 centre, float radiusDeg) {
@@ -88,7 +88,10 @@ vec3 skyColour(vec3 dir) {
   // Bruma no horizonte: as dunas ao longe fundem-se com o céu.
   // Atmosfera densa: a faixa de nevoeiro no horizonte alarga com a densidade, para o longe se fundir no céu.
   float haze = exp(-max(y, 0.0) * mix(9.0, 2.6, uHaze));
-  col = mix(col, uSkyFog, clamp(haze * (0.55 + 0.45 * uHaze), 0.0, 1.0) * (y < 0.0 ? 1.0 : 0.95));
+  // O mesmo clarão do astro que o nevoeiro do chão leva (applyFog), para as dunas ao longe não ficarem
+  // recortadas, mais claras do que o céu.
+  vec3 hazeCol = uSkyFog + uSunCol * pow(max(dot(dir, uSunDir), 0.0), 8.0) * 0.25;
+  col = mix(col, hazeCol, clamp(haze * (0.55 + 0.45 * uHaze), 0.0, 1.0) * (y < 0.0 ? 1.0 : 0.95));
   return col;
 }
 `;
@@ -100,6 +103,7 @@ export function skyUniforms() {
     uAstroDir: { value: new THREE.Vector3(0, 0.5, -1).normalize() }, uAstroSize: { value: 3 }, uAstroColor: { value: new THREE.Color(1, 1, 1) },
     uAstroHalo: { value: 0.4 }, uAstroKind: { value: new THREE.Vector3(1, 0, 0) },
     uSecondDir: { value: new THREE.Vector3(0.4, 0.6, -1).normalize() }, uSecondSize: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
     uSkyFog: { value: new THREE.Color() }, uHaze: { value: 0 }, uSkyTime: { value: 0 }, uAstroGaze: { value: 0 }, uAstroFade: { value: 1 }, uAstroVeil: { value: 0 },
   };
 }
@@ -110,6 +114,7 @@ export function setSkyParams(u, p) {
   u.uAstroDir.value.set(...p.astroDir); u.uAstroSize.value = p.astroSize; u.uAstroColor.value.setRGB(...p.astroColor);
   u.uAstroHalo.value = p.astroHalo; u.uAstroKind.value.set(p.astro_moon, p.astro_planet, p.astro_sun);
   u.uSecondDir.value.set(...p.astroSecondDir); u.uSecondSize.value = p.astroSecondSize; u.uAstroFade.value = p.astroFade ?? 1; u.uAstroVeil.value = p.astroVeil ?? 0;
+  u.uSunDir.value.set(...p.lightDir).normalize(); u.uSunCol.value.setRGB(...p.lightColor).multiplyScalar(p.lightIntensity);
   u.uSkyFog.value.setRGB(...p.fogColor); u.uHaze.value = Math.min(1, p.fogDensity * 50);
 }
 

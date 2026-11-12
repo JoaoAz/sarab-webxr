@@ -20,6 +20,8 @@ export class World {
     this.terrain = new Terrain(this.shared);
     this.atmosphere = new Atmosphere(this.shared);
     this.sparks = new Sparks(this.shared);
+    // Vento das partículas: a direção vira em cada ataque dos graves, a velocidade e a densidade seguem o nível.
+    this.wind = { angle: 0.33, target: 0.33, kick: 0, speed: 1, density: 1, side: 1 };
     const ctx = { shared: this.shared, timeline };
     this.portal = new PortalScene(ctx);
     this.greybox = new GreyboxScene(ctx);
@@ -30,7 +32,15 @@ export class World {
   }
   // Os cubos de teste vão presos ao dolly (andam com a câmara).
   attach(rig) { this.scene.add(rig.dolly); if (this.debug) rig.dolly.add(this.debug.group); }
-  onBeat(beat, t) { for (const s of this.scenes) s.onBeat?.(beat, t); this.debug?.onBeat(beat); }
+  onBeat(beat, t) {
+    if (beat.visual) {
+      const w = this.wind;
+      w.side = -w.side;
+      w.target = 0.33 + w.side * (0.35 + 0.75 * Math.random()) * (0.5 + beat.level);   // até ~±70° em torno do vento dominante
+      w.kick = Math.min(1.6, w.kick + 0.5 + beat.level);
+    }
+    for (const s of this.scenes) s.onBeat?.(beat, t); this.debug?.onBeat(beat);
+  }
   registerAttention(attention, getEye) {
     attention.add('portal', F.muralha, this.portal.centre, 5);
     for (const [i, m] of this.monolitos.attentionStones.entries()) attention.add('monolito' + i, F.monolitos, m.centre.toArray(), 3);
@@ -53,6 +63,18 @@ export class World {
     s.uFogColor.value.setRGB(...p.fogColor); s.uFogDensity.value = p.fogDensity; s.uFogFalloff.value = p.fogFalloff;
     s.uBeat.value = f.beatClock.pulse(f.t); s.uBass.value = f.beatClock.level(f.t);
     s.uLocalLight.value.w = 0;
+    {
+      const w = this.wind, dt = Math.min(f.dt, 0.1), bass = s.uBass.value;
+      w.kick *= Math.exp(-dt / 0.45);
+      w.angle += (w.target - w.angle) * Math.min(1, dt / 0.7);
+      w.target += (0.33 - w.target) * Math.min(1, dt / 4);
+      const speed = 0.35 + 2.2 * bass + 2.6 * w.kick;                 // quase parado nos silêncios, rajada nos ataques
+      w.speed += (speed - w.speed) * Math.min(1, dt / 0.25);
+      w.density += ((0.45 + 1.1 * bass + 0.35 * w.kick) - w.density) * Math.min(1, dt / 0.5);
+      s.uWind.value.x += Math.cos(w.angle) * w.speed * dt * 2.2;
+      s.uWind.value.z += Math.sin(w.angle) * w.speed * dt * 2.2;
+      s.uFlow.value.set(w.density, Math.min(1, 0.6 * bass + 0.5 * w.kick), s.uFlow.value.z + (0.25 + 1.2 * bass + 1.5 * w.kick) * dt, 0);
+    }
     writeGazeUniforms(s, f.gaze);
     const respond = f.gaze.u_respond;
     const astroGaze = f.attention.value('astro') * Math.min(1, respond[8 * F.astros + P.grow] * 4.5);

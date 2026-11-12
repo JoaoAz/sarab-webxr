@@ -9,7 +9,7 @@ const VERT = /* glsl */ `
 ${NOISE}
 ${DUNES}
 attribute vec4 aSeed;   // xyz: posição base (0..1), w: fase de vida
-uniform vec3 uCameraPos; uniform float uRealTime; uniform float uPixelScale; uniform float uAmount; uniform float uBass;
+uniform vec3 uCameraPos; uniform float uRealTime; uniform float uPixelScale; uniform float uAmount; uniform float uBass; uniform vec3 uWind; uniform vec4 uFlow;
 varying float vAlpha; varying float vHeat; varying vec3 vWorld;
 const vec3 BOX = vec3(60.0, 9.0, 60.0);
 void main() {
@@ -18,14 +18,15 @@ void main() {
   float cycle = floor(uRealTime / life + aSeed.w * 7.13);
   vec3 base = fract(aSeed.xyz + vec3(0.37, 0.0, 0.61) * cycle);
   // Vento dominante (+x, ligeiramente para trás) com rajadas e remoinhos.
-  float gust = 0.7 + 0.6 * vnoise(vec2(uRealTime * 0.15, aSeed.y * 3.0));
-  vec3 wind = vec3(3.2, 0.0, 1.1) * gust * age * life;
-  vec3 swirl = vec3(sin(age * 9.0 + aSeed.x * 20.0), 0.0, cos(age * 7.0 + aSeed.z * 20.0)) * (0.4 + 0.8 * aSeed.y);
+  // O vento vem acumulado de fora (uWind): direção e velocidade mudam com a música; cada centelha apanha-o
+  // com um peso próprio, para não andarem todas em bloco.
+  vec3 wind = uWind * (0.6 + 0.8 * aSeed.z);
+  vec3 swirl = vec3(sin(age * 9.0 + aSeed.x * 20.0), 0.0, cos(age * 7.0 + aSeed.z * 20.0)) * (0.4 + 0.8 * aSeed.y) * (1.0 + 1.5 * uFlow.y);
   vec3 local = mod(base * BOX + wind + swirl - uCameraPos, BOX) - BOX * 0.5;
   vec3 p = uCameraPos + local;
   p.y = duneHeight(p.xz) + 0.1 + base.y * 1.5 + age * (1.0 + 4.0 * aSeed.y) + 0.3 * sin(age * 11.0 + aSeed.x * 30.0);
   // Só uma fração existe conforme a quantidade da fase; acendem depressa, apagam devagar, tremeluzem.
-  float exists = step(aSeed.x, uAmount);
+  float exists = step(aSeed.x, uAmount * uFlow.x);
   float env = smoothstep(0.0, 0.06, age) * (1.0 - smoothstep(0.45, 1.0, age));
   float flick = 0.55 + 0.45 * sin(uRealTime * (9.0 + 14.0 * aSeed.z) + aSeed.y * 40.0);
   vHeat = env * (0.8 + 0.6 * uBass);
@@ -33,7 +34,7 @@ void main() {
   vWorld = p;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp((0.03 + 0.03 * aSeed.z) * uPixelScale / max(-mv.z, 0.1), 2.0, 14.0);
+  gl_PointSize = clamp((0.016 + 0.018 * aSeed.z) * uPixelScale / max(-mv.z, 0.1), 1.5, 8.0);
   vAlpha *= smoothstep(0.3, 1.2, -mv.z) * (1.0 - smoothstep(18.0, 28.0, -mv.z));
 }`;
 const FRAG = /* glsl */ `

@@ -22,8 +22,15 @@ ${FOG}
 ${LIGHTING}
 uniform sampler2D uMap; uniform float uHasMap; uniform vec3 uDustTint; uniform vec3 uWarm;
 varying vec3 vWorld; varying vec3 vNormal; varying vec2 vUv; varying float vBase; varying float vSize;
+float fogAmount(vec3 worldPos) {
+  vec3 ray = worldPos - uCameraPos; float dist = length(ray); vec3 dir = ray / max(dist, 1e-4);
+  float k = uFogFalloff;
+  float integral = abs(dir.y) > 1e-3 ? (1.0 - exp(-k * dir.y * dist)) / (k * dir.y) : dist;
+  return 1.0 - exp(-uFogDensity * exp(-k * max(uCameraPos.y, -50.0)) * integral);
+}
 void main() {
-  vec3 n = normalize(vNormal);
+  // As digitalizações abertas (falésias) veem-se dos dois lados: por dentro, a normal vira-se para quem olha.
+  vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 V = normalize(uCameraPos - vWorld);
   vec3 tex = uHasMap > 0.5 ? texture2D(uMap, vUv).rgb : vec3(0.35, 0.3, 0.26);
   // Aquecer a pedra para o deserto, sem perder o desenho da digitalização.
@@ -31,7 +38,8 @@ void main() {
   vec3 albedo = mix(tex, lum * uWarm * 2.2, 0.55);
   float h = (vWorld.y - vBase) / max(vSize, 1.0);
   float dust = smoothstep(0.55, 0.95, n.y) * 0.6 + (1.0 - smoothstep(0.0, 0.08, h)) * 0.5;
-  albedo = mix(albedo, uDustTint * (0.8 + 0.4 * vnoise(vWorld.xz * 0.5)), clamp(dust, 0.0, 0.8));
+  // O pó tinge mas não tapa o desenho da pedra.
+  albedo = mix(albedo, uDustTint * (0.45 + 1.5 * lum), clamp(dust, 0.0, 0.6));
   float ao = mix(0.55, 1.0, smoothstep(0.0, 0.35, h));
   vec3 col = lightAt(vWorld, n, albedo, 0.05) * ao;
   // Contraluz: as bordas viradas para a luz acendem; dá volume à silhueta.
@@ -41,10 +49,30 @@ void main() {
   col += uAmbientSky * rim * 0.12;
   col *= 1.35;
   // O nevoeiro nunca apaga a pedra toda: fica ~15% do relevo para não ler como um recorte plano.
-  gl_FragColor = vec4(mix(applyFog(col, vWorld), col, 0.15), 1.0);
+  // Muito ao longe a pedra dissolve-se no ar em vez de ficar um recorte liso da cor do nevoeiro.
+  // O nevoeiro da pedra não leva o clarão do astro (senão a pedra ao longe fica mais clara do que o céu atrás).
+  float amount = fogAmount(vWorld);
+  float far = 1.0 - smoothstep(0.62, 0.93, amount);
+  if (far < 0.004) discard;
+  vec3 fogged = mix(col, uFogColor, clamp(amount, 0.0, 1.0));
+  gl_FragColor = vec4(mix(fogged, col, 0.15), far);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+
+// Uma digitalização fechada tem a soma das normais (pesadas pela área) ≈ 0; numa aberta, a soma aponta para o
+// lado que existe (o contrário do buraco). Devolve essa direção em xz, ou null se a malha for fechada.
+function openFront(pos, idx) {
+  let sx = 0, sz = 0, total = 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < idx.length; i += 3) {
+    a.fromArray(pos, idx[i] * 3); b.fromArray(pos, idx[i + 1] * 3); c.fromArray(pos, idx[i + 2] * 3);
+    b.sub(a); c.sub(a); b.cross(c);
+    sx += b.x; sz += b.z; total += b.length();
+  }
+  const open = Math.hypot(sx, sz) / Math.max(total, 1e-9);
+  return open > 0.04 ? Math.atan2(sx, sz) : null;
+}
 
 export async function loadScanRocks(base = 'models/rocks/') {
   let index;
@@ -74,7 +102,7 @@ export async function loadScanRocks(base = 'models/rocks/') {
         map = await loader.loadAsync(base + e.texture);
         map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
       }
-      rocks.push({ ...e, geometry: g, map });
+      rocks.push({ ...e, geometry: g, map, front: openFront(pos, idx) });
     } catch (err) { console.warn('rocha', e.slug, err); }
   }
   return rocks.length ? rocks : null;
@@ -96,7 +124,9 @@ export class ScanRocks {
       const s = p.size * 0.8 / Math.max(r.dims[0], r.dims[2]);
       const want = p.size * (0.5 + 0.3 * rnd());
       const stretch = Math.min(1.8, Math.max(1, want / (r.dims[1] * s)));
-      const yaw = rnd() * Math.PI * 2;
+      // As abertas viram a face que existe para o caminho, um pouco para quem vem (o buraco fica escondido atrás).
+      const rndYaw = rnd() * Math.PI * 2;
+      const yaw = r.front === null ? rndYaw : Math.atan2(-p.x, 0.5 * Math.abs(p.x)) - r.front + (rndYaw / (Math.PI * 2) - 0.5) * 0.5;
       const half = Math.max(r.dims[0], r.dims[2]) * s * 0.35;
       let ground = Infinity;
       for (const [dx, dz] of [[0, 0], [half, 0], [-half, 0], [0, half], [0, -half]]) ground = Math.min(ground, duneHeight(p.x + dx, p.z + dz));
@@ -108,11 +138,11 @@ export class ScanRocks {
       if (!byRock[k].length) return;
       const mat = new THREE.ShaderMaterial({
         uniforms: { ...shared, uMap: { value: r.map }, uHasMap: { value: r.map ? 1 : 0 }, uWarm: { value: new THREE.Color('#C08A5C') } },
-        vertexShader: VERT, fragmentShader: FRAG,
+        vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true,
       });
       const mesh = new THREE.InstancedMesh(r.geometry, mat, byRock[k].length);
       byRock[k].forEach((it, i) => mesh.setMatrixAt(i, it.m));
-      mesh.frustumCulled = false;
+      mesh.frustumCulled = false; mesh.renderOrder = 1;
       this.group.add(mesh);
       this.items.push({ mesh, list: byRock[k] });
     });

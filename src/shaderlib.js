@@ -18,6 +18,8 @@ export function makeShared() {
     uLocalLight: { value: new THREE.Vector4(0, -1000, 0, 0) },   // luz que vem da estrutura: posição + intensidade
     uLocalColor: { value: new THREE.Color(1, 0.9, 0.75) },
     uDustTint: { value: new THREE.Color(0.5, 0.45, 0.4) },      // cor da areia da fase (pó acumulado na pedra)
+    uWind: { value: new THREE.Vector3() },     // deslocamento acumulado do vento (m): direção e velocidade seguem a música
+    uFlow: { value: new THREE.Vector4(1, 0, 1, 0) },   // x: densidade (×), y: agitação (0..1), z: subida acumulada (m), w: livre
     uBeat: { value: 0 },                       // pulso visual (0..1, < 3 Hz)
     uBass: { value: 0 },                       // nível atual dos graves (0..1)
     u_point: { value: [new THREE.Vector4(), new THREE.Vector4()] },

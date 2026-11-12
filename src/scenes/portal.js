@@ -251,18 +251,18 @@ export class PortalScene {
     // Gaze: widen alarga a auréola, stretch estica a borda acesa (família muralha).
     const widen = respond[8 + 6], stretch = respond[8 + 3];
     const s = 1 + 0.05 * stretch;
-    this.stoneUniforms.uRim.value = (0.4 + 1.25 * ignite) * after;
+    this.stoneUniforms.uRim.value = (0.22 + 0.55 * ignite) * after;
     this.stoneUniforms.uCapsule.value.w = s;
-    this.auraUniforms.uIntensity.value = (0.14 + 0.26 * ignite) * after;
+    this.auraUniforms.uIntensity.value = (0.09 + 0.15 * ignite) * after;
     this.auraUniforms.uWidth.value = 0.3 * (1 + 1.5 * widen);
     this.auraUniforms.uCapsule.value.w = s;
-    this.halo.material.uniforms.uIntensity.value = (0.04 + 0.08 * ignite) * after;
+    this.halo.material.uniforms.uIntensity.value = (0.025 + 0.045 * ignite) * after;
     const before = cameraZ > this.z;
     this.innerUniforms.uOpen.value = before ? 0.5 + 0.5 * smooth(c.igniteStart, c.igniteStart + 20, t) : 1;   // já entreaberto desde o início
-    this.innerUniforms.uSeam.value = 0.8 + 0.4 * ignite;
+    this.innerUniforms.uSeam.value = 0.45 + 0.2 * ignite;
     // Luz que vem do portal: ilumina o chão e as lajes à frente.
     const L = this.shared.uLocalLight.value;
-    L.set(0, BASE + H * 0.45, this.z + (before ? 2.5 : -2.5), (0.4 + 3.2 * ignite) * after * (t < c.crossing + 8 ? 1 : 1 - smooth(c.crossing + 8, c.crossing + 20, t)));
+    L.set(0, BASE + H * 0.45, this.z + (before ? 2.5 : -2.5), (0.3 + 2.0 * ignite) * after * (t < c.crossing + 8 ? 1 : 1 - smooth(c.crossing + 8, c.crossing + 20, t)));
     this.shared.uLocalColor.value.set('#FFD8A8').convertSRGBToLinear();
   }
 }
