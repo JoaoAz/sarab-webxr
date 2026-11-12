@@ -59,12 +59,7 @@ export class GreyboxScene {
       return item;
     };
     // Monólitos: já têm cena própria (scenes/monolitos.js).
-    // Ondas de pedra: arcos curvos sobre o caminho.
-    for (const [i, t] of [180, 192, 204].entries()) {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(13, 1.8, 10, 40, Math.PI), material(shared, { albedo: '#C8783A', emissive: '#F3D9A4', family: 4 }));
-      m.position.set((i - 1) * 4, -2, at(t)); m.rotation.y = 0.3 * (i - 1);
-      add('ondas', m, { centreY: 10 });
-    }
+    // Ondas de pedra: os toros foram retirados; o campo de formações (monolitos.js) tem dorsos em onda e arcos.
     // Portal de fogo (anel) e arcos vermelhos (pórticos) retirados: essas fases têm agora o campo de pedras.
     this.beatCount = 0;
   }
