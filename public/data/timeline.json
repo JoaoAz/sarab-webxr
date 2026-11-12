@@ -184,7 +184,7 @@
       },
       "fog": {
         "color": "#43271A",
-        "density": 0.03,
+        "density": 0.019,
         "heightFalloff": 0.03
       },
       "sand": {
@@ -242,7 +242,7 @@
       },
       "fog": {
         "color": "#121C24",
-        "density": 0.02,
+        "density": 0.014,
         "heightFalloff": 0.03
       },
       "sand": {

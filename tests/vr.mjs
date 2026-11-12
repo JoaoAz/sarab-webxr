@@ -23,7 +23,7 @@ const sample = () => page.evaluate(() => { const s = window.__sarab, h = s.rig.h
 const xrCam = () => page.evaluate(() => { const s = window.__sarab, c = s.renderer.xr.getCamera(); const p = new s.THREE.Vector3().setFromMatrixPosition(c.matrixWorld); return { cam: p.toArray().map((v) => +v.toFixed(2)), t: +s.audio.heardSeconds().toFixed(2) }; });
 const EYE = await page.evaluate(() => window.__sarab.timeline.eyeHeight);
 const start = await sample();
-const cam0 = await xrCam(); await page.waitForTimeout(2000); const cam1 = await xrCam();
+await page.waitForTimeout(600); const cam0 = await xrCam(); await page.waitForTimeout(2000); const cam1 = await xrCam();
 console.log('câmara XR desenhada:', JSON.stringify(cam0), '→', JSON.stringify(cam1));
 console.log('ao entrar:', JSON.stringify(start));
 const turn = async (degPerSecond, seconds) => {

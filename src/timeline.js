@@ -110,23 +110,24 @@ export class Timeline {
   params(t) {
     const i = this.phaseIndex(t), p = this.phases[i];
     const tr = p.transition || { type: 'blend', seconds: 0 };
-    if (tr.type === 'portal') return this.afterPortal(p, t, tr);
+    if (tr.type === 'portal') return i > 0 ? this.afterPortal(p, t, tr) : p.params;
     if (i === 0 || !(tr.seconds > 0)) return p.params;
     const x = smooth(p.start, p.start + tr.seconds, t);
     return x >= 1 ? p.params : mix(this.phases[i - 1].params, p.params, x);
   }
-  // Depois da travessia, a fase nova não aparece de uma vez: começa dentro de uma bruma densa, da cor da luz
-  // do portal, que se abre durante transition.seconds (12 s por omissão), revelando a paisagem aos poucos.
+  // Depois da travessia não há corte: as cores, a luz e o céu passam devagar do mundo de antes para o novo
+  // (transition.seconds, 24 s por omissão), dentro de uma bruma quente leve que vai abrindo na primeira metade.
   afterPortal(p, t, tr) {
-    const secs = tr.seconds ?? 12, x = smooth(p.start, p.start + secs, t);
+    const secs = tr.seconds ?? 24, x = smooth(p.start, p.start + secs, t);
     if (x >= 1) return p.params;
-    const o = { ...p.params }, k = 1 - x;
-    const veil = [0.42, 0.3, 0.2];
-    o.fogDensity = p.params.fogDensity + 0.16 * k * k;
-    o.fogFalloff = p.params.fogFalloff * (1 - 0.8 * k);
-    o.fogColor = p.params.fogColor.map((c, j) => c + (veil[j] - c) * k * 0.8);
-    o.mistOpacity = Math.min(1, p.params.mistOpacity + 0.5 * k);
-    o.astroFade = x;
+    const prev = this.phases[p.index - 1]?.params ?? p.params;
+    const o = mix(prev, p.params, x);
+    const k = 1 - smooth(p.start, p.start + secs * 0.55, t);
+    const veil = [0.3, 0.22, 0.16];
+    o.fogDensity += 0.06 * k * k;
+    o.fogFalloff *= 1 - 0.5 * k;
+    o.fogColor = o.fogColor.map((c, j) => c + (veil[j] - c) * k * 0.5);
+    o.mistOpacity = Math.min(1, o.mistOpacity + 0.35 * k);
     return o;
   }
   // Fade final para preto (fadeOut na última fase).

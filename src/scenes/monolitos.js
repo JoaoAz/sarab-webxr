@@ -30,6 +30,7 @@ ${FOG}
 ${LIGHTING}
 ${BUMP}
 ${ROCK}
+uniform float uReveal;
 varying vec3 vWorld; varying vec3 vNormal; varying float vId; varying float vBase; varying float vKind; varying vec3 vLocal;
 void main() {
   vec3 n = normalize(vNormal);
@@ -79,7 +80,8 @@ void main() {
   vec3 H = normalize(uLightDir + V);
   col += uLightColor * pow(max(dot(nn, H), 0.0), 24.0) * spec * (1.0 - rs.cavity);
   col += uAmbientSky * pow(1.0 - max(dot(nn, V), 0.0), 4.0) * spec * 0.5;
-  gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
+  // Depois do portal as formas surgem aos poucos de dentro do nevoeiro (uReveal).
+  gl_FragColor = vec4(mix(uFogColor, applyFog(col, vWorld), uReveal), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -317,7 +319,7 @@ export class MonolithField {
         ++made;
       }
     }
-    this.uniforms = { ...shared };
+    this.uniforms = { ...shared, uReveal: { value: 0 } };
     const material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: ROCK_FRAG });
     const mesh = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts), material); m.frustumCulled = false; this.group.add(m); return m; };
     this.chunks = [...chunks].map(([key, parts]) => ({ mesh: mesh(parts), zMin: key * CHUNK, zMax: (key + 1) * CHUNK }));
@@ -325,11 +327,13 @@ export class MonolithField {
     this.stones = stones;
     this.attentionStones = stones.filter((s) => s.big && Math.abs(s.centre.x) < 120).slice(0, 40);
     this.cameraZ = 0;
-    this.tStart = this.phase.start - 6;
+    this.tStart = this.phase.start - 2;
   }
   onBeat() {}
   update({ t, cameraZ }) {
     this.group.visible = t > this.tStart;
+    const x = Math.min(1, Math.max(0, (t - this.phase.start + 2) / 28));
+    this.uniforms.uReveal.value = x * x * (3 - 2 * x);
     for (const c of this.chunks) c.mesh.visible = c.zMax > cameraZ - 700 && c.zMin < cameraZ + 300;
   }
 }

@@ -139,7 +139,11 @@ function step(t, dt, xrFrame, xrTime, preview = false) {
   currentT = t; currentXR = xrTime;
   const now = performance.now() / 1000;
   let pose = null;
-  if (vr) { pose = xrFrame.getViewerPose(xr.space); rig.updateVR(t, pose); } else rig.updateDesktop(t, dt);
+  if (vr) {
+    pose = xrFrame.getViewerPose(xr.space); rig.updateVR(t, pose);
+    // O three.js desenha o próximo frame com a pose neste espaço (o avanço fica um frame atrás, constante).
+    if (pose) renderer.xr.setReferenceSpace(rig.xrSpace(xr.space));
+  } else rig.updateDesktop(t, dt);
   const head = rig.head(vr);
   camPos.fromArray(head.eye);
   const travelled = timeline.travelled(t);
@@ -161,7 +165,8 @@ function step(t, dt, xrFrame, xrTime, preview = false) {
   if (vr && now - lastDiag > 2) {
     lastDiag = now;
     const tp = pose?.transform.position;
-    log.event('xr_diag', t, xrTime, { poseY: tp ? +tp.y.toFixed(3) : null, emulated: !!pose?.emulatedPosition, eyeY: +head.eye[1].toFixed(3), dollyZ: +rig.dolly.position.z.toFixed(2),
+    const drawn = new THREE.Vector3().setFromMatrixPosition(renderer.xr.getCamera().matrixWorld);
+    log.event('xr_diag', t, xrTime, { camY: +drawn.y.toFixed(3), camZ: +drawn.z.toFixed(2), poseY: tp ? +tp.y.toFixed(3) : null, emulated: !!pose?.emulatedPosition, eyeY: +head.eye[1].toFixed(3), dollyZ: +rig.dolly.position.z.toFixed(2),
       calibY: +rig.calib.position.y.toFixed(3), calibrations: rig.calibrations, ctx: audio.ctx.state, ctxTime: +audio.ctx.currentTime.toFixed(2), graph: +audio.graphSeconds().toFixed(2), stalled: !!audio._stalled });
   }
   ++frames;
@@ -233,7 +238,7 @@ vrButton.addEventListener('click', async () => {
   try {
     await xr.enter({
       scale,
-      onEnd: () => { rig.calibrated = false; gaze.mode = 'mouse'; size(); log.event('xr_exit', currentT, null, {}); if (!ended) { overlay.hidden = false; audio.pause(); status.textContent = 'Em pausa.'; startButton.textContent = 'Continuar'; startAt = audio.offset; } },
+      onEnd: () => { rig.calibrated = false; rig.stopVR(); renderer.xr.setReferenceSpace(null); gaze.mode = 'mouse'; size(); log.event('xr_exit', currentT, null, {}); if (!ended) { overlay.hidden = false; audio.pause(); status.textContent = 'Em pausa.'; startButton.textContent = 'Continuar'; startAt = audio.offset; } },
       onReset: () => { rig.calibrated = false; log.event('xr_recenter', currentT, currentXR, {}); },
     });
   } catch (e) {
@@ -241,7 +246,7 @@ vrButton.addEventListener('click', async () => {
     status.textContent = `Não foi possível entrar em VR: ${e.message}`;
     return;
   }
-  rig.startVR(); gaze.mode = 'vr'; lastDiag = 0;
+  rig.startVR(world.scene); gaze.mode = 'vr'; lastDiag = 0;
   log.event('xr_enter', at, null, { scale });
   begin(at);
 });

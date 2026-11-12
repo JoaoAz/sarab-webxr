@@ -69,7 +69,25 @@ export class Rig {
       if (this.offFrames > 72) { this.calibrated = false; this.offFrames = 0; this.onRecalibrate?.('altura'); }
     }
   }
-  startVR() { this.calibrated = false; this.settleUntil = performance.now() + 1500; this.offFrames = 0; this.calibrations = 0; }
+  // Em VR a câmara sai do dolly e vai para a raiz da cena: a colocação e o avanço passam a ir no próprio
+  // espaço de referência do WebXR (xrSpace). No Quest 3 o three.js desenhava com a pose crua (olhos rente ao
+  // chão e parados na origem) apesar de a câmara estar dentro do dolly; com o espaço deslocado, a pose que o
+  // óculos entrega já vem no mundo da Sarāb.
+  startVR(scene) {
+    this.calibrated = false; this.settleUntil = performance.now() + 1500; this.offFrames = 0; this.calibrations = 0;
+    if (scene) scene.add(this.camera);
+  }
+  stopVR() {
+    this.calib.add(this.camera);
+    this.camera.position.set(0, 0, 0); this.camera.quaternion.identity(); this.camera.scale.set(1, 1, 1);
+  }
+  // Espaço de referência deslocado: pose nele = calib.matrixWorld × pose no espaço base.
+  xrSpace(base) {
+    const inv = this.calib.matrixWorld.clone().invert();
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    inv.decompose(p, q, s);
+    return base.getOffsetReferenceSpace(new XRRigidTransform({ x: p.x, y: p.y, z: p.z, w: 1 }, { x: q.x, y: q.y, z: q.z, w: q.w }));
+  }
   // Olhos (posição), direção do olhar e quaternião da cabeça no mundo.
   head(vr) {
     const m = vr ? this.headWorld : this.camera.matrixWorld;

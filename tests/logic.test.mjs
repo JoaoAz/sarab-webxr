@@ -22,10 +22,10 @@ test('dolly a 1,5 m/s e abranda no amanhecer', () => {
   assert.ok(Math.abs(tl.timeAtDistance(tl.travelled(250)) - 250) < 0.06);
   assert.ok(tl.speed(415) < 0.5 && tl.speed(419.9) < 0.05);
 });
-test('transição «portal» muda de uma vez; «blend» mistura', () => {
-  const a = tl.params(104.99), b = tl.params(105.0);
-  assert.notDeepEqual(a.skyHorizon, b.skyHorizon);
-  assert.deepEqual(b.skyHorizon, tl.byId('monolitos').params.skyHorizon);
+test('transição «portal» sem corte (passa devagar para a fase nova); «blend» mistura', () => {
+  const a = tl.params(104.99), b = tl.params(105.0), c = tl.params(105 + 60);
+  assert.ok(a.skyHorizon.every((v, i) => Math.abs(v - b.skyHorizon[i]) < 0.01));
+  assert.deepEqual(c.skyHorizon, tl.byId('monolitos').params.skyHorizon);
   const mid = tl.params(170 + 5).skyZenith, ondas = tl.byId('ondas').params.skyZenith, mono = tl.byId('monolitos').params.skyZenith;
   assert.ok(mid.every((v, i) => (v - mono[i]) * (v - ondas[i]) <= 1e-12));
 });
