@@ -209,13 +209,13 @@ const MIX = {
   monolitos: { dens: 3.5, w: { hoodoo: 3, tree: 2, wave: 1.5, basalt: 1 } },
   ondas:     { dens: 2,   w: { wave: 3, basalt: 1 } },
   quebra:    { dens: 1,   w: { basalt: 1 } },
-  fogo:      { dens: 3,   w: { hoodoo: 2, tree: 2, arch: 1.5 } },
-  arcos:     { dens: 3.5, w: { arch: 3, hoodoo: 1.5, tree: 1 } },
+  fogo:      { dens: 3,   w: { hoodoo: 2, tree: 2, basalt: 1 } },
+  arcos:     { dens: 3.5, w: { hoodoo: 1.5, tree: 1, wave: 2 } },
 };
 // Monumentais: [fase, fração da fase, x, tipo, tamanho].
 const MONUMENTS = [
   ['monolitos', 0.35, -150, 'hoodoo', 130], ['ondas', 0.5, 190, 'wave', 150],
-  ['fogo', 0.4, 170, 'tree', 110], ['arcos', 0.4, -200, 'arch', 110],
+  ['fogo', 0.4, 170, 'tree', 110], ['arcos', 0.4, -200, 'hoodoo', 120],
 ];
 
 export class MonolithField {
