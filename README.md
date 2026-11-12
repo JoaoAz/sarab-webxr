@@ -33,7 +33,7 @@ Nada é liso nem espelhado. A areia tem ondulações que se interrompem e mudam 
 
 ## Pilares e cristais
 
-De 1:45 ao fim há poucas formações de pedra gigantes (35 a 150 m: cogumelos e árvores de pedra com estratos, arcos, dorsos de arenito em ondas, montes de basalto negro), sempre a mais de 38 m do caminho, para se ler a forma contra o céu e não a textura. Quatro são monumentais (lista MONUMENTS em scenes/monolitos.js). A travessia do portal é um véu de névoa quente que se dissipa em 12 s, e os astros das fases noturnas aparecem velados (`veil` no astro). No chão não há vegetação nem objetos de perto: só areia, seixos pequenos, centelhas e nevoeiro.
+De 1:45 ao fim há poucas formações de pedra gigantes (35 a 150 m: cogumelos e árvores de pedra com estratos, arcos, dorsos de arenito em ondas, montes de basalto negro), sempre a mais de 38 m do caminho, para se ler a forma contra o céu e não a textura. Quatro são monumentais (lista MONUMENTS em scenes/monolitos.js). Com rochas digitalizadas do Poly Haven (CC0), descarregadas por `Descarregar-Rochas.cmd` (ou `node tools/fetch-rocks.mjs [nomes] --tris=9000`), estas formas são substituídas por essas rochas nos mesmos sítios (scenes/rocks.js); sem elas, ficam as geradas pelo código. A travessia do portal é um véu de névoa quente que se dissipa em 12 s, e os astros das fases noturnas aparecem velados (`veil` no astro). No chão não há vegetação nem objetos de perto: só areia, seixos pequenos, centelhas e nevoeiro.
 
 ## Centelhas e astros
 

@@ -1,0 +1,123 @@
+// Rochas digitalizadas (Poly Haven, CC0), descarregadas por tools/fetch-rocks.mjs para public/models/rocks/.
+// Cada rocha vem simplificada, com a base em y = 0 e tamanho máximo 1; aqui desenha-se por instâncias (uma
+// malha por rocha), nos mesmos sítios que o campo de formações calculou. A textura de cor é a da digitalização,
+// aquecida para o tom do deserto; pó nas faces viradas para cima e junto ao chão; luz lateral e contraluz nas
+// bordas para as formas terem volume mesmo dentro do nevoeiro.
+import * as THREE from 'three';
+import { NOISE, FOG, LIGHTING } from '../shaderlib.js';
+import { duneHeight } from '../dunes.js';
+
+const VERT = /* glsl */ `
+varying vec3 vWorld; varying vec3 vNormal; varying vec2 vUv; varying float vBase; varying float vSize;
+void main() {
+  mat4 m = modelMatrix * instanceMatrix;
+  vec4 w = m * vec4(position, 1.0);
+  vWorld = w.xyz; vNormal = normalize(mat3(m) * normal); vUv = uv;
+  vBase = m[3].y; vSize = length(m[1].xyz);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FRAG = /* glsl */ `
+${NOISE}
+${FOG}
+${LIGHTING}
+uniform sampler2D uMap; uniform float uHasMap; uniform vec3 uDustTint; uniform vec3 uWarm;
+varying vec3 vWorld; varying vec3 vNormal; varying vec2 vUv; varying float vBase; varying float vSize;
+void main() {
+  vec3 n = normalize(vNormal);
+  vec3 V = normalize(uCameraPos - vWorld);
+  vec3 tex = uHasMap > 0.5 ? texture2D(uMap, vUv).rgb : vec3(0.35, 0.3, 0.26);
+  // Aquecer a pedra para o deserto, sem perder o desenho da digitalização.
+  float lum = dot(tex, vec3(0.3, 0.55, 0.15));
+  vec3 albedo = mix(tex, lum * uWarm * 2.2, 0.55);
+  float h = (vWorld.y - vBase) / max(vSize, 1.0);
+  float dust = smoothstep(0.55, 0.95, n.y) * 0.6 + (1.0 - smoothstep(0.0, 0.08, h)) * 0.5;
+  albedo = mix(albedo, uDustTint * (0.8 + 0.4 * vnoise(vWorld.xz * 0.5)), clamp(dust, 0.0, 0.8));
+  float ao = mix(0.55, 1.0, smoothstep(0.0, 0.35, h));
+  vec3 col = lightAt(vWorld, n, albedo, 0.05) * ao;
+  // Contraluz: as bordas viradas para a luz acendem; dá volume à silhueta.
+  float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0);
+  float back = 0.35 + 0.65 * max(dot(-V, uLightDir), 0.0);
+  col += uLightColor * rim * back * 0.35 * (0.5 + 0.5 * max(dot(n, uLightDir), 0.0));
+  col += uAmbientSky * rim * 0.12;
+  gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+export async function loadScanRocks(base = 'models/rocks/') {
+  let index;
+  try {
+    const r = await fetch(base + 'index.json');
+    if (!r.ok) return null;
+    index = await r.json();
+  } catch { return null; }
+  const loader = new THREE.TextureLoader();
+  const rocks = [];
+  for (const e of index.rocks ?? []) {
+    try {
+      const buf = await (await fetch(base + e.slug + '.bin')).arrayBuffer();
+      const v = e.verts, t = e.tris;
+      const pos = new Float32Array(buf, 0, v * 3), nor = new Float32Array(buf, v * 12, v * 3), uv = new Float32Array(buf, v * 24, v * 2);
+      const idx = new Uint32Array(buf, v * 32, t * 3);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      let map = null;
+      if (e.texture) {
+        map = await loader.loadAsync(base + e.texture);
+        map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+      }
+      rocks.push({ ...e, geometry: g, map });
+    } catch (err) { console.warn('rocha', e.slug, err); }
+  }
+  return rocks.length ? rocks : null;
+}
+
+export class ScanRocks {
+  // placements: [{ x, z, size, monument }]; size = maior dimensão em metros.
+  constructor(shared, rocks, placements) {
+    this.group = new THREE.Group();
+    this.items = [];
+    let seed = 4242;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const byRock = rocks.map(() => []);
+    for (const p of placements) {
+      const k = Math.floor(rnd() * rocks.length), r = rocks[k];
+      // Algumas mais altas do que largas (esticadas um pouco na vertical) para lerem como torres de pedra.
+      const stretch = 1 + rnd() * (p.monument ? 0.6 : 0.4);
+      const s = p.size / Math.max(r.dims[0], r.dims[1] * stretch, r.dims[2]);
+      const yaw = rnd() * Math.PI * 2;
+      const half = Math.max(r.dims[0], r.dims[2]) * s * 0.35;
+      let ground = Infinity;
+      for (const [dx, dz] of [[0, 0], [half, 0], [-half, 0], [0, half], [0, -half]]) ground = Math.min(ground, duneHeight(p.x + dx, p.z + dz));
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(p.x, ground - p.size * 0.03, p.z),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(s, s * stretch, s));
+      byRock[k].push({ m, z: p.z });
+    }
+    rocks.forEach((r, k) => {
+      if (!byRock[k].length) return;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { ...shared, uMap: { value: r.map }, uHasMap: { value: r.map ? 1 : 0 }, uWarm: { value: new THREE.Color('#C08A5C') } },
+        vertexShader: VERT, fragmentShader: FRAG,
+      });
+      const mesh = new THREE.InstancedMesh(r.geometry, mat, byRock[k].length);
+      byRock[k].forEach((it, i) => mesh.setMatrixAt(i, it.m));
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      this.items.push({ mesh, list: byRock[k] });
+    });
+    this.zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    this.lastZ = Infinity;
+  }
+  // Só as que estão entre 700 m à frente e 300 m atrás (as outras ficam com escala 0).
+  update(cameraZ) {
+    if (Math.abs(cameraZ - this.lastZ) < 20) return;
+    this.lastZ = cameraZ;
+    for (const { mesh, list } of this.items) {
+      list.forEach((it, i) => mesh.setMatrixAt(i, it.z > cameraZ - 700 && it.z < cameraZ + 300 ? it.m : this.zero));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+}

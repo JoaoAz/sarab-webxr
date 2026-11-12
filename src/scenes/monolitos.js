@@ -8,6 +8,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { NOISE, FOG, LIGHTING, BUMP, ROCK } from '../shaderlib.js';
 import { duneHeight } from '../dunes.js';
 import { noise3 } from './portal.js';
+import { loadScanRocks, ScanRocks } from './rocks.js';
 
 // Tipos de superfície (aKind).
 const K = { CAP: 0, STEM: 1, BASALT: 2, NODULE: 3, DISC: 4, WAVE: 5 };
@@ -260,7 +261,9 @@ export class MonolithField {
       chunks.get(key).push(geo);
     };
     // Constrói uma formação do tipo dado, centrada em (x, z).
+    const placements = [];
     const make = (type, x, z, size, far, monument = false) => {
+      placements.push({ x, z, size, monument });
       const detail = monument ? 2 : 1.5;
       const o = { x, z, monument, big: size > 7 };
       switch (type) {
@@ -321,7 +324,19 @@ export class MonolithField {
     const material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: ROCK_FRAG });
     const mesh = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts), material); m.frustumCulled = false; this.group.add(m); return m; };
     this.chunks = [...chunks].map(([key, parts]) => ({ mesh: mesh(parts), zMin: key * CHUNK, zMax: (key + 1) * CHUNK }));
-    if (monuments.length) mesh(monuments);
+    this.procedural = this.chunks.map((c) => c.mesh);
+    if (monuments.length) this.procedural.push(mesh(monuments));
+    // Se houver rochas digitalizadas (tools/fetch-rocks.mjs), substituem as formações geradas, nos mesmos sítios.
+    this.scan = null;
+    this.scanReady = loadScanRocks().then((rocks) => {
+      if (!rocks) return false;
+      this.scan = new ScanRocks(shared, rocks, placements);
+      this.group.add(this.scan.group);
+      for (const m of this.procedural) { m.visible = false; this.group.remove(m); m.geometry.dispose(); }
+      this.chunks = [];
+      this.scan.update(this.cameraZ);
+      return true;
+    });
     this.stones = stones;
     this.attentionStones = stones.filter((s) => s.big && Math.abs(s.centre.x) < 120).slice(0, 40);
     this.cameraZ = 0;
@@ -330,6 +345,8 @@ export class MonolithField {
   // Sempre presentes (o mundo é contínuo): ao longe o nevoeiro esconde-as; veem-se por cima da muralha e
   // pela abertura do portal antes da travessia.
   update({ cameraZ }) {
+    this.cameraZ = cameraZ;
+    this.scan?.update(cameraZ);
     for (const c of this.chunks) c.mesh.visible = c.zMax > cameraZ - 700 && c.zMin < cameraZ + 300;
   }
 }
