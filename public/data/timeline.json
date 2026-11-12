@@ -70,8 +70,8 @@
       },
       "fog": {
         "color": "#1E2B40",
-        "density": 0.0065,
-        "heightFalloff": 0.09
+        "density": 0.016,
+        "heightFalloff": 0.045
       },
       "sand": {
         "color": "#5F6E86",
@@ -128,8 +128,8 @@
       },
       "fog": {
         "color": "#34404F",
-        "density": 0.0055,
-        "heightFalloff": 0.08
+        "density": 0.014,
+        "heightFalloff": 0.04
       },
       "sand": {
         "color": "#7A5C50",
@@ -184,8 +184,8 @@
       },
       "fog": {
         "color": "#43271A",
-        "density": 0.026,
-        "heightFalloff": 0.06
+        "density": 0.03,
+        "heightFalloff": 0.03
       },
       "sand": {
         "color": "#7A5434",
@@ -242,8 +242,8 @@
       },
       "fog": {
         "color": "#121C24",
-        "density": 0.008,
-        "heightFalloff": 0.06
+        "density": 0.02,
+        "heightFalloff": 0.03
       },
       "sand": {
         "color": "#5A4A40",
@@ -300,8 +300,8 @@
       },
       "fog": {
         "color": "#0D1117",
-        "density": 0.004,
-        "heightFalloff": 0.1
+        "density": 0.012,
+        "heightFalloff": 0.05
       },
       "sand": {
         "color": "#3C434E",
@@ -352,8 +352,8 @@
       },
       "fog": {
         "color": "#1C1012",
-        "density": 0.012,
-        "heightFalloff": 0.12
+        "density": 0.025,
+        "heightFalloff": 0.06
       },
       "sand": {
         "color": "#2A2426",
@@ -414,9 +414,9 @@
         "intensity": 0.55
       },
       "fog": {
-        "color": "#0F1426",
-        "density": 0.006,
-        "heightFalloff": 0.08
+        "color": "#2A2E3A",
+        "density": 0.024,
+        "heightFalloff": 0.04
       },
       "sand": {
         "color": "#7A2A1E",
@@ -473,8 +473,8 @@
       },
       "fog": {
         "color": "#2A2430",
-        "density": 0.01,
-        "heightFalloff": 0.06
+        "density": 0.022,
+        "heightFalloff": 0.03
       },
       "sand": {
         "color": "#6A5048",

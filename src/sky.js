@@ -86,8 +86,9 @@ vec3 skyColour(vec3 dir) {
   cover1 *= uAstroFade; cover2 *= uAstroFade; a *= uAstroFade; b *= uAstroFade;
   col = col * (1.0 - max(cover1, cover2) * 0.95) + a + b;
   // Bruma no horizonte: as dunas ao longe fundem-se com o céu.
-  float haze = exp(-max(y, 0.0) * 9.0);
-  col = mix(col, uSkyFog, clamp(haze * (0.55 + 0.45 * uHaze), 0.0, 1.0) * (y < 0.0 ? 1.0 : 0.85));
+  // Atmosfera densa: a faixa de nevoeiro no horizonte alarga com a densidade, para o longe se fundir no céu.
+  float haze = exp(-max(y, 0.0) * mix(9.0, 2.6, uHaze));
+  col = mix(col, uSkyFog, clamp(haze * (0.55 + 0.45 * uHaze), 0.0, 1.0) * (y < 0.0 ? 1.0 : 0.95));
   return col;
 }
 `;
@@ -109,7 +110,7 @@ export function setSkyParams(u, p) {
   u.uAstroDir.value.set(...p.astroDir); u.uAstroSize.value = p.astroSize; u.uAstroColor.value.setRGB(...p.astroColor);
   u.uAstroHalo.value = p.astroHalo; u.uAstroKind.value.set(p.astro_moon, p.astro_planet, p.astro_sun);
   u.uSecondDir.value.set(...p.astroSecondDir); u.uSecondSize.value = p.astroSecondSize; u.uAstroFade.value = p.astroFade ?? 1; u.uAstroVeil.value = p.astroVeil ?? 0;
-  u.uSkyFog.value.setRGB(...p.fogColor); u.uHaze.value = Math.min(1, p.fogDensity * 40);
+  u.uSkyFog.value.setRGB(...p.fogColor); u.uHaze.value = Math.min(1, p.fogDensity * 50);
 }
 
 const VERT = /* glsl */ `
