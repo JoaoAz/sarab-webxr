@@ -5,49 +5,116 @@
 // Cada ataque dos graves acende as fendas de um pilar à frente; o olhar acende as fendas onde se olha.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NOISE, FOG, GAZE, LIGHTING, FAMILY_DEFINES, BUMP, ROCK } from '../shaderlib.js';
-import { slab } from './portal.js';
+import { NOISE, FOG, GAZE, LIGHTING, FAMILY_DEFINES } from '../shaderlib.js';
 import { duneHeight } from '../dunes.js';
 
 const VERT = /* glsl */ `
-attribute float aId;
-varying vec3 vWorld; varying vec3 vNormal; varying float vId; varying float vBase;
-attribute float aBase;
+attribute float aId; attribute float aBase; attribute vec3 aLocal; attribute vec3 aDims;
+varying vec3 vWorld; varying vec3 vNormal; varying float vId; varying float vBase; varying vec3 vLocal; varying vec3 vDims; varying vec3 vLocalN;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
-  vWorld = w.xyz; vNormal = normalize(mat3(modelMatrix) * normal); vId = aId; vBase = aBase;
+  vWorld = w.xyz; vNormal = normalize(mat3(modelMatrix) * normal); vId = aId; vBase = aBase; vLocal = aLocal; vDims = aDims;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
+// Obelisco de basalto polido e gasto, arestas limpas, e uma faixa de gravura geométrica (estrelas de oito
+// pontas encadeadas, como nos azulejos persas) com um traço fino que brilha por dentro. O brilho tem um
+// núcleo nítido e uma auréola suave sobre a pedra; com o ataque, uma onda de luz sobe pela gravura.
 const FRAG = /* glsl */ `
 ${NOISE}
 ${FAMILY_DEFINES}
 ${FOG}
 ${GAZE}
 ${LIGHTING}
-${BUMP}
-${ROCK}
-uniform vec3 uVeinColor; uniform vec4 uLit; uniform float uBeatGain;
-varying vec3 vWorld; varying vec3 vNormal; varying float vId; varying float vBase;
+uniform vec3 uVeinColor; uniform vec4 uLit; uniform float uBeatGain; uniform float uRealTime; uniform vec3 uDustTint;
+varying vec3 vWorld; varying vec3 vNormal; varying float vId; varying float vBase; varying vec3 vLocal; varying vec3 vDims;
+float starSdf(vec2 p) {
+  float d1 = max(abs(p.x), abs(p.y)) - 0.52;
+  vec2 r = vec2(p.x + p.y, p.y - p.x) * 0.70710678;
+  float d2 = max(abs(r.x), abs(r.y)) - 0.52;
+  return min(d1, d2);
+}
 void main() {
   vec3 n = normalize(vNormal);
+  vec3 V = normalize(uCameraPos - vWorld);
   float hue = fract(sin(vId * 12.9898) * 43758.5453);
-  vec3 base = mix(vec3(0.3, 0.2, 0.14), vec3(0.22, 0.18, 0.15), hue);
-  RockSample r = rockSurface(vWorld, n, base, vWorld.y - vBase);
-  vec3 col = lightAt(vWorld, r.n, r.albedo, 0.15) * (1.0 - 0.35 * r.cavity);
-  // Fendas finas que acendem por dentro: com o ataque (a pedra uLit.x ou uLit.z) e com o olhar.
-  vec3 an = abs(n);
-  vec2 uv = an.y > max(an.x, an.z) ? vWorld.xz : (an.x > an.z ? vWorld.zy : vWorld.xy);
-  vec2 q = uv * vec2(0.5, 0.28) + vec2(fbm(uv * 0.3), fbm(uv * 0.3 + 3.0)) * 1.6;
-  float vein = (1.0 - smoothstep(0.0, 0.016, voronoiEdge(q))) * smoothstep(0.45, 0.7, fbm(uv * 0.25 + hue * 9.0)) * smoothstep(0.3, 0.55, vnoise(uv * 2.5));
-  float beat = (abs(vId - uLit.x) < 0.5 ? uLit.y : 0.0) + (abs(vId - uLit.z) < 0.5 ? uLit.w : 0.0);
+  float h = vDims.y, y = vLocal.y;
+  // Pedra: basalto quase negro, grão fino, manchas suaves, pó só junto ao chão.
+  vec2 suv = abs(n.y) > 0.7 ? vWorld.xz : vec2(vLocal.x + vLocal.z, y);
+  float grain = fbm(suv * 2.2 + hue * 7.0) * 0.6 + vnoise(suv * 24.0) * 0.4;
+  vec3 albedo = mix(vec3(0.055, 0.05, 0.048), vec3(0.075, 0.065, 0.058), hue) * (0.75 + 0.5 * grain);
+  float ground = vWorld.y - vBase;
+  albedo = mix(albedo, uDustTint * 0.55, (1.0 - smoothstep(0.0, 1.4, ground)) * 0.6);
+  vec3 col = lightAt(vWorld, n, albedo, 0.1);
+  // Polido: um reflexo largo e baço da luz e um pouco do céu nas faces rasantes.
+  vec3 H = normalize(uLightDir + V);
+  col += uLightColor * pow(max(dot(n, H), 0.0), 36.0) * 0.18 * (0.6 + 0.4 * grain);
+  col += uAmbientSky * pow(1.0 - max(dot(n, V), 0.0), 4.0) * 0.25;
+  // Arestas gastas, ligeiramente mais claras.
+  float taper = mix(1.0, vDims.z, clamp(y / h, 0.0, 1.0));
+  vec2 halfWD = vec2(vDims.x, vDims.x * 0.62) * 0.5 * taper;
+  vec2 e2 = halfWD - abs(vec2(vLocal.x, vLocal.z));
+  float edge = 1.0 - smoothstep(0.0, 0.035, max(e2.x, e2.y));
+  col += albedo * edge * 0.6;
+  // Gravura: só nas faces laterais, entre 0,8 m do chão e 0,6 m do topo.
+  float glyph = 0.0, halo = 0.0;
+  if (abs(n.y) < 0.6 && y > 0.8 && y < h - 0.6) {
+    float uM = abs(e2.x) < abs(e2.y) ? vLocal.z : vLocal.x;    // coordenada ao longo da face (m)
+    float faceHalf = abs(e2.x) < abs(e2.y) ? halfWD.y : halfWD.x;
+    float B = min(faceHalf * 0.55, 0.42);
+    vec2 p = vec2(uM, mod(y, 2.0 * B) - B) / B;
+    float dStar = abs(starSdf(p)) * B;
+    float dRing = abs(length(p) - 0.22) * B;
+    float dFrame = abs(abs(uM) - B * 1.08);
+    // Motivos só numa secção do pilar (varia de pilar para pilar); acima e abaixo, apenas um fio vertical.
+    float y0 = h * (0.2 + 0.25 * hue), y1 = min(h - 0.8, y0 + h * (0.25 + 0.2 * fract(hue * 7.3)));
+    float inSec = step(y0, y) * step(y, y1);
+    float dLine = abs(uM) + (1.0 - inSec) * 0.0;
+    float d = inSec > 0.5 ? min(min(dStar, dRing), dFrame) : dLine;
+    float w = 0.006 + fwidth(d);
+    glyph = (1.0 - smoothstep(0.004, w + 0.004, d)) * step(abs(uM), B * 1.12);
+    halo = exp(-d / 0.05) * step(abs(uM), B * 1.4);
+  }
+  // Luz da gravura: base ténue em todos; onda que sobe no pilar do ataque; o olhar acende onde se olha.
+  float lit = (abs(vId - uLit.x) < 0.5 ? uLit.y : 0.0) + (abs(vId - uLit.z) < 0.5 ? uLit.w * 0.6 : 0.0);
+  float front = (1.0 - lit) * h * 1.15;
+  float wave = lit * (0.5 + 1.8 * exp(-pow((y - front) / 0.9, 2.0)));
   float touch = gazeTouch(vWorld) * familyPresent(FAM_MONOLITOS) * respond(FAM_MONOLITOS, PR_LIGHT);
-  col += uVeinColor * vein * (0.015 + 1.6 * beat * uBeatGain + 1.1 * touch);
-  // Um pouco de calor a subir da fenda acesa para a pedra à volta.
-  col += uVeinColor * r.albedo * 2.0 * beat * uBeatGain * (0.4 + 0.6 * fbm(uv * 1.5));
+  float breath = 0.75 + 0.25 * sin(uRealTime * 0.6 + hue * 30.0);
+  float energy = 0.22 * breath + 2.2 * wave * uBeatGain + 1.4 * touch;
+  col *= 1.0 - 0.35 * glyph;                                   // sulco
+  col += uVeinColor * (glyph * 1.6 + halo * 0.35) * energy;
   gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+
+// Obelisco: prisma de base retangular (profundidade 0,62 da largura), afunilado para cima, às vezes com
+// piramídion. Guarda as coordenadas locais (aLocal) e as medidas (aDims) para a gravura.
+function obelisk(w, h, taper, cap) {
+  const d = w * 0.62;
+  const box = new THREE.BoxGeometry(w, h, d, 1, 1, 1).toNonIndexed();
+  box.translate(0, h / 2, 0);
+  const p = box.attributes.position;
+  for (let i = 0; i < p.count; ++i) {
+    const k = 1 + (taper - 1) * (p.getY(i) / h);
+    p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k);
+  }
+  const parts = [box];
+  if (cap) {
+    const ch = w * taper * 0.75;
+    const c = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1, true).toNonIndexed();
+    c.rotateY(Math.PI / 4); c.scale(w * taper, ch, d * taper); c.translate(0, h + ch / 2, 0);
+    parts.push(c);
+  }
+  const g = mergeGeometries(parts.map((x) => { x.deleteAttribute('uv'); return x; }));
+  g.computeVertexNormals();
+  g.setAttribute('aLocal', new THREE.BufferAttribute(Float32Array.from(g.attributes.position.array), 3));
+  const n = g.attributes.position.count;
+  const dims = new Float32Array(n * 3);
+  for (let i = 0; i < n; ++i) dims.set([w, h, taper], i * 3);
+  g.setAttribute('aDims', new THREE.BufferAttribute(dims, 3));
+  return g;
+}
 
 export class MonolithField {
   constructor({ shared, timeline }) {
@@ -104,15 +171,14 @@ export class MonolithField {
         const x = side * (CLEAR + 1 + Math.pow(rnd(), 1.7) * 85);
         const z = z1 + rnd() * len;
         const near = Math.abs(x) < 22;
-        const lying = rnd() < 0.12;
-        const h = (near ? 2.5 + Math.pow(rnd(), 1.3) * 11 : 4 + Math.pow(rnd(), 0.9) * 20) * (lying ? 0.6 : 1);
-        const w = 0.9 + rnd() * 2.4 * (h / 14 + 0.45), d = 0.7 + rnd() * 1.5;
-        const tiltX = (rnd() - 0.5) * 0.3, tiltZ = (rnd() - 0.5) * 0.34;
-        // Raio da pegada: largura/profundidade, comprimento se estiver deitado, e o que a inclinação desloca o topo.
-        const r = lying ? Math.max(h, w) * 0.55 : Math.hypot(w, d) * 0.5 + h * Math.max(Math.abs(tiltX), Math.abs(tiltZ)) * 0.9;
+        const h = near ? 3 + Math.pow(rnd(), 1.2) * 10 : 5 + Math.pow(rnd(), 0.9) * 19;
+        const w = 0.7 + rnd() * 0.5 + h * (0.06 + rnd() * 0.05);
+        const ruin = rnd() < 0.15;                                  // alguns, poucos, ligeiramente inclinados
+        const tiltX = (rnd() - 0.5) * (ruin ? 0.24 : 0.03), tiltZ = (rnd() - 0.5) * (ruin ? 0.24 : 0.03);
+        const r = Math.hypot(w, w * 0.62) * 0.5 + h * Math.max(Math.abs(tiltX), Math.abs(tiltZ));
         if (!free(x, z, r)) continue;
         placed.push({ x, z, r });
-        add(slab(w, Math.max(h, 2), d, rnd, near ? 1 : 0.35), { x, z, yaw: rnd() * Math.PI, tiltX, tiltZ, lying, sink: lying ? 0.4 + rnd() * 0.5 : 0.6 + rnd() * 2.2, big: h > 9 });
+        add(obelisk(w, h, 0.72 + rnd() * 0.2, rnd() < 0.35), { x, z, yaw: rnd() * Math.PI, tiltX, tiltZ, lying: false, sink: 0.3 + rnd() * 0.8, big: h > 9 });
         ++made;
       }
     }
@@ -141,7 +207,8 @@ export class MonolithField {
     const s = ahead[Math.floor(Math.random() * ahead.length)];
     u.z = u.x; u.w = u.y; u.x = s.id; u.y = 1;
   }
-  update({ t, dt, cameraZ }) {
+  update({ t, dt, cameraZ, params }) {
+    if (params?.sparkColor) this.uniforms.uVeinColor.value.setRGB(...params.sparkColor);
     this.cameraZ = cameraZ;
     this.group.visible = t > this.tStart;
     // Só os troços até 260 m à frente e 60 m atrás.

@@ -205,29 +205,47 @@ function stoneGeometry(detail = 1) {
   g.computeVertexNormals();
   return g;
 }
-// Cristais: aglomerado de prismas hexagonais com ponta, inclinados para fora, de facetas planas.
-function crystalGeometry() {
+// Fulguritos: tubos de areia vitrificada por um raio, retorcidos e ramificados, a sair do chão em ângulo.
+// Superfície encaroçada (ruído radial), algumas pontas partidas.
+function fulguriteGeometry() {
   const parts = [];
-  let seed = 31;
+  let seed = 53;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const n = 7;
-  for (let i = 0; i < n; ++i) {
-    const r = 0.04 + rnd() * 0.07, h = (i === 0 ? 0.9 : 0.25 + rnd() * 0.55);
-    const body = new THREE.CylinderGeometry(r, r * 1.08, h, 6, 1, false);
-    body.translate(0, h / 2, 0);
-    const tip = new THREE.ConeGeometry(r, r * (1.6 + rnd()), 6, 1, false);
-    tip.translate(0, h + r * 0.8, 0);
-    const g = mergeGeometries([body.toNonIndexed(), tip.toNonIndexed()].map((x) => { x.deleteAttribute('uv'); return x; }));
-    const tilt = i === 0 ? rnd() * 0.15 : 0.25 + rnd() * 0.6, yaw = rnd() * Math.PI * 2;
-    g.rotateZ(tilt); g.rotateY(yaw);
-    g.translate((rnd() - 0.5) * 0.12, -0.05, (rnd() - 0.5) * 0.12);
-    parts.push(g);
+  const branch = (start, dir, len, r, depth) => {
+    const pts = [start.clone()]; let p = start.clone(), d = dir.clone();
+    const steps = 5;
+    for (let i = 0; i < steps; ++i) {
+      d.add(new THREE.Vector3(rnd() - 0.5, (rnd() - 0.3) * 0.5, rnd() - 0.5).multiplyScalar(0.7)).normalize();
+      p = p.clone().addScaledVector(d, len / steps); pts.push(p);
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.TubeGeometry(curve, 14, r, 6, false);
+    const pos = tube.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; ++i) {
+      v.fromBufferAttribute(pos, i);
+      const t = Math.floor(i / 7) / 14;                     // ao longo do tubo
+      const k = (1 - 0.55 * t) * (0.75 + 0.35 * Math.sin(v.x * 31 + v.y * 17) * Math.cos(v.z * 23 + v.y * 9));
+      const c = curve.getPointAt(Math.min(t, 1));
+      v.sub(c).multiplyScalar(k).add(c); pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    tube.deleteAttribute('uv');
+    parts.push(tube.toNonIndexed());
+    if (depth > 0) for (let j = 0; j < 2; ++j) {
+      const at = curve.getPointAt(0.35 + rnd() * 0.45);
+      const nd = d.clone().add(new THREE.Vector3(rnd() - 0.5, 0.2 + rnd() * 0.4, rnd() - 0.5)).normalize();
+      branch(at, nd, len * (0.35 + rnd() * 0.3), r * 0.6, depth - 1);
+    }
+  };
+  for (let i = 0; i < 3; ++i) {
+    const yaw = rnd() * Math.PI * 2, up = 0.5 + rnd() * 0.45;
+    const dir = new THREE.Vector3(Math.cos(yaw) * (1 - up), up, Math.sin(yaw) * (1 - up)).normalize();
+    branch(new THREE.Vector3((rnd() - 0.5) * 0.25, -0.15, (rnd() - 0.5) * 0.25), dir, i === 0 ? 1.1 : 0.5 + rnd() * 0.4, i === 0 ? 0.055 : 0.035, i === 0 ? 2 : 1);
   }
   const g = mergeGeometries(parts);
   g.computeVertexNormals();
   return g;
 }
-const CRYSTAL_FRAG = /* glsl */ `
+const FULGURITE_FRAG = /* glsl */ `
 ${NOISE}
 ${FOG}
 ${LIGHTING}
@@ -235,16 +253,23 @@ uniform vec3 uColor; uniform vec3 uGlowColor; uniform float uBass; uniform float
 varying vec3 vWorld; varying vec3 vNormal; varying float vSeed; varying float vHeight;
 void main() {
   vec3 n = normalize(vNormal);
+  if (!gl_FrontFacing) n = -n;
   vec3 V = normalize(uCameraPos - vWorld);
-  // Vidro fumado escuro: pouca cor difusa, reflexo rasante, brilho interior que sobe para as pontas e
-  // respira devagar com os graves.
-  vec3 col = lightAt(vWorld, n, uColor * (0.6 + 0.4 * vSeed), 0.1) * 0.6;
-  float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
+  // Crosta de areia fundida: grão grosso e baço, com manchas de vidro negro brilhante onde a crosta lascou.
+  float crust = fbm(vWorld.xz * 14.0 + vWorld.y * 11.0);
+  float glassy = smoothstep(0.55, 0.7, crust);
+  vec3 albedo = mix(uColor * (0.7 + 0.6 * fbm(vWorld.xy * 40.0)), vec3(0.02), glassy);
+  vec3 col = lightAt(vWorld, n, albedo, 0.15);
   vec3 H = normalize(uLightDir + V);
-  col += uLightColor * pow(max(dot(n, H), 0.0), 60.0) * 0.8;
-  float pulse = 0.5 + 0.5 * sin(uRealTime * 0.7 + vSeed * 20.0);
-  float inner = smoothstep(0.0, 1.0, vHeight) * (0.12 + 0.25 * pulse + 0.9 * uBass);
-  col += uGlowColor * (inner * (0.4 + 0.6 * fres) + fres * 0.15);
+  col += uLightColor * pow(max(dot(n, H), 0.0), 80.0) * glassy * 0.9;
+  col += uFogColor * pow(1.0 - max(dot(n, V), 0.0), 4.0) * 0.25 * glassy;
+  // Fissuras finas com brasa por dentro: linhas de ruído, acendem com os graves, mais vivas junto ao chão.
+  float f = abs(vnoise(vWorld.xz * 16.0 + vWorld.y * 12.0 + vSeed * 13.0) - 0.5);
+  float crack = 1.0 - smoothstep(0.0, 0.015, f);
+  float slow = 0.5 + 0.5 * sin(uRealTime * 0.5 + vSeed * 17.0);
+  float heat = (0.35 + 0.3 * slow + 1.6 * uBass) * (1.0 - 0.6 * smoothstep(0.0, 1.0, vHeight));
+  col = mix(col, uGlowColor * 2.2, crack * heat * (1.0 - glassy));
+  col += uGlowColor * crack * heat * 0.25;
   col = applyFog(col, vWorld);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -304,7 +329,7 @@ class Scatter {
     for (let j = cj - r; j <= cj + r && n < this.max; ++j) for (let i = ci - r; i <= ci + r && n < this.max; ++i) {
       if (this.hash(i, j, 1) > this.chance) continue;
       const x = (i + this.hash(i, j, 2)) * this.cell, z = (j + this.hash(i, j, 3)) * this.cell;
-      if (Math.abs(x) < 1.2) continue;                       // nada mesmo no caminho da câmara
+      if (Math.abs(x) < Math.max(1.2, this.cell * 0.4)) continue;   // nada no caminho da câmara (mais folga para os grandes)
       const d = Math.hypot(x - cx, z - cz);
       if (d > this.radius) continue;
       const s = this.scale[0] + (this.scale[1] - this.scale[0]) * this.hash(i, j, 4) ** 2;
@@ -337,8 +362,8 @@ export class Terrain {
       new Scatter(shared, stoneGeometry(), { cell: 3, chance: 0.22, radius: 45, scale: [0.08, 0.7], color: '#5A5048', sway: 0, salt: 11 }),
       new Scatter(shared, stoneGeometry(0), { cell: 0.9, chance: 0.18, radius: 12, scale: [0.025, 0.09], color: '#4E463F', sway: 0, salt: 47 }),
       new Scatter(shared, stoneGeometry(1), { cell: 7, chance: 0.3, radius: 70, scale: [0.6, 2.2], color: '#4A423C', sway: 0, salt: 61 }),
-      new Scatter(shared, crystalGeometry(), { cell: 9, chance: 0.22, radius: 60, scale: [0.5, 2.4], color: '#1C1A24', sway: 0, salt: 29, frag: CRYSTAL_FRAG,
-        extra: { uGlowColor: { value: new THREE.Color('#9C7CFF') } } }),
+      new Scatter(shared, fulguriteGeometry(), { cell: 8, chance: 0.28, radius: 60, scale: [1.3, 3.2], color: '#3A3029', sway: 0, salt: 29, frag: FULGURITE_FRAG,
+        extra: { uGlowColor: { value: new THREE.Color('#FF7A30') } } }),
     ];
     for (const s of this.scatter) this.group.add(s.mesh);
     this.key = '';
@@ -362,7 +387,7 @@ export class Terrain {
     this.uniforms.uRipple.value = params.sandRipple; this.uniforms.uGlint.value = params.sandGlint;
     for (const s of this.scatter) {
       s.material.uniforms.uTint.value.setRGB(...params.sandColor);
-      if (s.material.uniforms.uGlowColor && params.crystalColor) s.material.uniforms.uGlowColor.value.setRGB(...params.crystalColor);
+      if (s.material.uniforms.uGlowColor && params.emberColor) s.material.uniforms.uGlowColor.value.setRGB(...params.emberColor);
       s.update(camera.x, camera.z);
     }
     const key = Math.floor(camera.x / 16) + ',' + Math.floor(camera.z / 16);

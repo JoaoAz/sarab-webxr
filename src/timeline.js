@@ -28,7 +28,7 @@ function flatten(p) {
     skyZenith: hexLinear(p.sky.zenith), skyHorizon: hexLinear(p.sky.horizon), skyGlow: hexLinear(p.sky.glow),
     glowHeight: p.sky.glowHeight ?? 0.15, stars: p.sky.stars ?? 0,
     astroDir: direction(a.azimuth ?? 0, a.elevation ?? 20), astroSize: a.kind === 'none' ? 0 : (a.size ?? 2),
-    astroColor: hexLinear(a.color || '#FFFFFF'), astroHalo: a.halo ?? 0.4,
+    astroColor: hexLinear(a.color || '#FFFFFF'), astroHalo: a.halo ?? 0.4, astroVeil: a.veil ?? 0,
     astroSecondDir: direction(a.second?.azimuth ?? 0, a.second?.elevation ?? 30), astroSecondSize: a.second?.size ?? 0,
     lightColor: hexLinear(p.light.color), lightIntensity: p.light.intensity, lightDir: direction(p.light.azimuth, p.light.elevation),
     ambientSky: hexLinear(p.ambient.sky), ambientGround: hexLinear(p.ambient.ground), ambientIntensity: p.ambient.intensity,
@@ -37,7 +37,7 @@ function flatten(p) {
     mistColor: hexLinear(p.mist.color), mistOpacity: p.mist.opacity,
     dustColor: hexLinear(p.dust.color), dustAmount: p.dust.amount,
     exposure: p.exposure ?? 1, astroFade: 1,
-    sparks: p.sparks ?? 0, sparkColor: hexLinear(p.sparkColor || '#FFB868'), crystalColor: hexLinear(p.crystalColor || '#9C7CFF'),
+    sparks: p.sparks ?? 0, sparkColor: hexLinear(p.sparkColor || '#FFB868'), emberColor: hexLinear(p.emberColor || '#FF7A30'),
   };
   for (const k of ASTRO_KINDS) o['astro_' + k] = a.kind === k ? 1 : 0;
   return o;
@@ -45,7 +45,7 @@ function flatten(p) {
 // Os astros não deslizam nem mudam de tamanho a meio de uma transição (perdia-se a noção de escala): o da fase
 // anterior apaga-se na primeira metade e o novo acende-se, já no seu lugar, na segunda. Se for o mesmo astro
 // no mesmo sítio, fica como está.
-const ASTRO_KEYS = ['astroDir', 'astroSize', 'astroColor', 'astroHalo', 'astroSecondDir', 'astroSecondSize', ...ASTRO_KINDS.map((k) => 'astro_' + k)];
+const ASTRO_KEYS = ['astroDir', 'astroSize', 'astroColor', 'astroHalo', 'astroVeil', 'astroSecondDir', 'astroSecondSize', ...ASTRO_KINDS.map((k) => 'astro_' + k)];
 function mix(a, b, x) {
   const o = {};
   for (const k in a) o[k] = Array.isArray(a[k]) ? a[k].map((v, i) => lerp(v, b[k][i], x)) : lerp(a[k], b[k], x);
@@ -110,9 +110,24 @@ export class Timeline {
   params(t) {
     const i = this.phaseIndex(t), p = this.phases[i];
     const tr = p.transition || { type: 'blend', seconds: 0 };
-    if (i === 0 || tr.type === 'portal' || !(tr.seconds > 0)) return p.params;
+    if (tr.type === 'portal') return this.afterPortal(p, t, tr);
+    if (i === 0 || !(tr.seconds > 0)) return p.params;
     const x = smooth(p.start, p.start + tr.seconds, t);
     return x >= 1 ? p.params : mix(this.phases[i - 1].params, p.params, x);
+  }
+  // Depois da travessia, a fase nova não aparece de uma vez: começa dentro de uma bruma densa, da cor da luz
+  // do portal, que se abre durante transition.seconds (12 s por omissão), revelando a paisagem aos poucos.
+  afterPortal(p, t, tr) {
+    const secs = tr.seconds ?? 12, x = smooth(p.start, p.start + secs, t);
+    if (x >= 1) return p.params;
+    const o = { ...p.params }, k = 1 - x;
+    const veil = [0.42, 0.3, 0.2];
+    o.fogDensity = p.params.fogDensity + 0.16 * k * k;
+    o.fogFalloff = p.params.fogFalloff * (1 - 0.8 * k);
+    o.fogColor = p.params.fogColor.map((c, j) => c + (veil[j] - c) * k * 0.8);
+    o.mistOpacity = Math.min(1, p.params.mistOpacity + 0.5 * k);
+    o.astroFade = x;
+    return o;
   }
   // Fade final para preto (fadeOut na última fase).
   fade(t) {

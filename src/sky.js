@@ -8,7 +8,7 @@ export const SKY_FUNCTION = /* glsl */ `
 uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGlow; uniform float uGlowHeight; uniform float uStars;
 uniform vec3 uAstroDir; uniform float uAstroSize; uniform vec3 uAstroColor; uniform float uAstroHalo; uniform vec3 uAstroKind;
 uniform vec3 uSecondDir; uniform float uSecondSize; uniform vec3 uSkyFog; uniform float uHaze; uniform float uSkyTime;
-uniform float uAstroGaze; uniform float uAstroFade;
+uniform float uAstroGaze; uniform float uAstroFade; uniform float uAstroVeil;
 
 vec3 discCoords(vec3 dir, vec3 centre, float radiusDeg) {
   vec3 up = abs(centre.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
@@ -27,7 +27,8 @@ vec3 body(vec3 dir, vec3 centre, float size, float kindMoon, float kindPlanet, f
   float haloR = radians(size) * 0.5;
   // Halo largo (e maior quando se olha para o astro: família astros, propriedade grow).
   float grow = 1.0 + 1.5 * gaze;
-  vec3 col = colour * halo * (0.6 * exp(-ang / (haloR * 2.5 * grow)) + 0.25 * exp(-ang / (haloR * 9.0 * grow)));
+  float veil = uAstroVeil;
+  vec3 col = colour * halo * (0.6 * exp(-ang / (haloR * (2.5 + 2.0 * veil) * grow)) + (0.25 + 0.35 * veil) * exp(-ang / (haloR * (9.0 + 6.0 * veil) * grow)));
   if (dc.z > 0.0 && r < 1.0) {
     vec3 n = vec3(dc.xy, sqrt(1.0 - r * r));
     vec2 uv = dc.xy * 3.0;
@@ -41,9 +42,20 @@ vec3 body(vec3 dir, vec3 centre, float size, float kindMoon, float kindPlanet, f
     vec3 surface = colour * alb * lit * limb * (1.0 + 0.5 * gaze);
     // Atrás da tempestade o planeta fica velado pela poeira.
     surface = mix(surface, uSkyFog * 1.2, uHaze * 0.5 * kindPlanet);
-    float edge = smoothstep(1.0, 0.985, r);
-    col = mix(col, surface, edge);
-    cover = edge;
+    // Véu de bruma: o disco perde contraste e contorno e fica atrás de fiapos de névoa que passam devagar.
+    vec3 glowCol = colour * halo * 0.7 + uSkyFog * 0.6;
+    surface = mix(surface, glowCol, veil * 0.55);
+    float wisp = smoothstep(0.35, 0.8, fbm(dc.xy * 1.3 + vec2(uSkyTime * 0.015, uSkyTime * 0.004)));
+    surface = mix(surface, glowCol * 0.8, veil * 0.55 * wisp);
+    float edge = smoothstep(1.0, 0.985 - 0.22 * veil, r);
+    col = mix(col, surface, edge * (1.0 - 0.25 * veil));
+    cover = edge * (1.0 - 0.3 * veil);
+  }
+  // Faixas de névoa à frente do astro e do halo (no céu, não no disco), mais densas perto do horizonte.
+  if (veil > 0.0 && ang < haloR * 14.0) {
+    vec2 q = vec2(atan(dir.x, -dir.z) * 5.0 + uSkyTime * 0.01, dir.y * 22.0);
+    float band = smoothstep(0.4, 0.85, fbm(q + vec2(0.0, fbm(q * 0.5) * 2.0)));
+    col *= 1.0 - veil * 0.45 * band * exp(-ang / (haloR * 5.0));
   }
   return col;
 }
@@ -87,7 +99,7 @@ export function skyUniforms() {
     uAstroDir: { value: new THREE.Vector3(0, 0.5, -1).normalize() }, uAstroSize: { value: 3 }, uAstroColor: { value: new THREE.Color(1, 1, 1) },
     uAstroHalo: { value: 0.4 }, uAstroKind: { value: new THREE.Vector3(1, 0, 0) },
     uSecondDir: { value: new THREE.Vector3(0.4, 0.6, -1).normalize() }, uSecondSize: { value: 0 },
-    uSkyFog: { value: new THREE.Color() }, uHaze: { value: 0 }, uSkyTime: { value: 0 }, uAstroGaze: { value: 0 }, uAstroFade: { value: 1 },
+    uSkyFog: { value: new THREE.Color() }, uHaze: { value: 0 }, uSkyTime: { value: 0 }, uAstroGaze: { value: 0 }, uAstroFade: { value: 1 }, uAstroVeil: { value: 0 },
   };
 }
 // Copia os parâmetros de uma fase (Timeline.params) para os uniforms do céu.
@@ -96,7 +108,7 @@ export function setSkyParams(u, p) {
   u.uGlowHeight.value = p.glowHeight; u.uStars.value = p.stars;
   u.uAstroDir.value.set(...p.astroDir); u.uAstroSize.value = p.astroSize; u.uAstroColor.value.setRGB(...p.astroColor);
   u.uAstroHalo.value = p.astroHalo; u.uAstroKind.value.set(p.astro_moon, p.astro_planet, p.astro_sun);
-  u.uSecondDir.value.set(...p.astroSecondDir); u.uSecondSize.value = p.astroSecondSize; u.uAstroFade.value = p.astroFade ?? 1;
+  u.uSecondDir.value.set(...p.astroSecondDir); u.uSecondSize.value = p.astroSecondSize; u.uAstroFade.value = p.astroFade ?? 1; u.uAstroVeil.value = p.astroVeil ?? 0;
   u.uSkyFog.value.setRGB(...p.fogColor); u.uHaze.value = Math.min(1, p.fogDensity * 40);
 }
 

@@ -176,6 +176,7 @@ ${FAMILY_DEFINES}
 ${GAZE}
 ${SKY_FUNCTION}
 uniform vec3 uCameraPos; uniform float uSeam; uniform float uRealTime; uniform float uOpen; uniform vec3 uSeamColor; uniform float uShimmer;
+uniform vec3 uVeilColor; uniform float uVeil;
 varying vec2 vLocal; varying vec3 vWorld;
 void main() {
   vec3 dir = normalize(vWorld - uCameraPos);
@@ -197,6 +198,8 @@ void main() {
   float inside = 1.0 - smoothstep(half_ - 0.03, half_, x);
   float edge = exp(-abs(x - half_) * 22.0) * (1.0 - uOpen * 0.7);
   vec3 stone = vec3(0.01, 0.011, 0.014);
+  // Nos últimos segundos antes da travessia, o outro lado enche-se da bruma em que se vai entrar.
+  beyond = mix(beyond, uVeilColor, uVeil);
   vec3 col = mix(stone, beyond * (0.85 + 0.15 * uSeam), inside) + uSeamColor * edge * uSeam * 1.6;
   // Bordo lascado: a pedra entra pela abertura em dentes irregulares, escura contra a luz e com o fio quente.
   float dc = length(vLocal - vec2(0.0, clamp(vLocal.y, ${(BASE + R).toFixed(2)}, ${(BASE + H - R).toFixed(2)}))) - ${R.toFixed(2)};
@@ -238,7 +241,7 @@ export class PortalScene {
       const m = new THREE.Mesh(auraGeo, auraMat); m.position.z = z; m.renderOrder = 31; this.group.add(m); return m;
     });
 
-    this.innerUniforms = { ...shared, ...skyUniforms(), uSeam: { value: 0 }, uOpen: { value: 0 }, uSeamColor: { value: new THREE.Color('#FFD9A0') }, uShimmer: { value: 1 } };
+    this.innerUniforms = { ...shared, ...skyUniforms(), uSeam: { value: 0 }, uOpen: { value: 0 }, uSeamColor: { value: new THREE.Color('#FFD9A0') }, uShimmer: { value: 1 }, uVeilColor: { value: new THREE.Color() }, uVeil: { value: 0 } };
     this.inner = new THREE.Mesh(new THREE.ShapeGeometry(capsuleShape(-0.02), 40),
       new THREE.ShaderMaterial({ uniforms: this.innerUniforms, vertexShader: INNER_VERT, fragmentShader: INNER_FRAG, side: THREE.DoubleSide }));
     this.group.add(this.inner);
@@ -272,6 +275,11 @@ export class PortalScene {
     // Do lado de cá vê-se a fase seguinte; depois de atravessar, olhando para trás, vê-se a anterior.
     const before = cameraZ > this.z;
     setSkyParams(this.innerUniforms, before ? this.next.params : this.prev.params);
+    {
+      const veiled = this.timeline.params(c.crossing + 0.01);
+      this.innerUniforms.uVeilColor.value.setRGB(...veiled.fogColor);
+      this.innerUniforms.uVeil.value = before ? smooth(c.crossing - 6, c.crossing - 0.5, t) : 0;
+    }
     this.innerUniforms.uOpen.value = before ? 0.5 + 0.5 * smooth(c.igniteStart, c.igniteStart + 20, t) : 1;   // já entreaberto desde o início
     this.innerUniforms.uSeam.value = 0.8 + 0.4 * ignite;
     // Luz que vem do portal: ilumina o chão e as lajes à frente.
