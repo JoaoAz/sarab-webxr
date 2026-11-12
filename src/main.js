@@ -1,5 +1,6 @@
 // Sarāb: arranque, carregamento, ciclo de frames (desktop e WebXR) e teclas de depuração.
 import * as THREE from 'three';
+import { diagGrid } from './diag.js';
 import { Timeline } from './timeline.js';
 import { AudioEngine, BeatClock, ChordMap, PointMusic, analyseBass, encodeWav } from './audio.js';
 import { renderProvisional, chordsDoc } from './provisional.js';
@@ -95,6 +96,7 @@ async function preload() {
     await new Promise((r) => setTimeout(r, 0));
     rig = new Rig(timeline, window.innerWidth / window.innerHeight);
     world = new World(renderer, timeline, { debugCubes: DEBUG || params.has('greybox') });
+    if (params.has('grelha')) world.scene.add(diagGrid(1400, timeline.eyeHeight));
     world.attach(rig);
     rig.onRecalibrate = (why) => log?.event('xr_recalibrate', currentT, currentXR, { why });
     audio.onStall = (state) => log?.event('audio_stall', currentT, currentXR, { state });
