@@ -1,9 +1,8 @@
 // F3: muralha de lajes verticais de pedra escura, erodida e irregular, com veios dourados finos, e um portal
 // em cápsula cuja luz sai da própria pedra: a borda da abertura acende por dentro, como uma fenda, sem tubo de
 // néon. Vê-se ao longe desde o Limiar como uma fenda de luz; acende-se entre portal.igniteStart e igniteEnd;
-// a travessia (portal.crossing) muda de fase sem salto: o interior do portal mostra o céu da fase seguinte,
-// com o mesmo shader do céu, por isso quando a câmara atravessa o plano o céu de trás já é o que se via pela
-// abertura. Uma ligeira refração faz tremer o interior.
+// a abertura é verdadeira: vê-se por ela o mundo do outro lado (o mesmo mundo, contínuo), e a luz, o céu e a
+// atmosfera mudam devagar à volta da travessia (timeline.portalBlend).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOISE, FOG, GAZE, LIGHTING, FAMILY_DEFINES, BUMP, ROCK } from '../shaderlib.js';
@@ -166,49 +165,32 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-// Interior: o céu da fase do outro lado, visto pela abertura; antes de acender só uma fenda vertical.
+// Interior: uma abertura verdadeira. Onde está aberta é transparente e vê-se o mundo do outro lado (o mesmo
+// mundo, contínuo: o terreno, as formações, o céu). Antes de acender só uma fenda vertical; à volta da fenda
+// ainda há pedra escura; o bordo lascado entra pela abertura, escuro contra a luz e com o fio quente.
 const INNER_VERT = /* glsl */ `
 varying vec2 vLocal; varying vec3 vWorld;
 void main() { vLocal = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const INNER_FRAG = /* glsl */ `
 ${NOISE}
-${FAMILY_DEFINES}
-${GAZE}
-${SKY_FUNCTION}
-uniform vec3 uCameraPos; uniform float uSeam; uniform float uRealTime; uniform float uOpen; uniform vec3 uSeamColor; uniform float uShimmer;
-uniform vec3 uVeilColor; uniform float uVeil;
+uniform float uSeam; uniform float uOpen; uniform vec3 uSeamColor;
 varying vec2 vLocal; varying vec3 vWorld;
 void main() {
-  vec3 dir = normalize(vWorld - uCameraPos);
-  // Refração ligeira: o ar treme como sobre areia quente.
-  vec2 w = vec2(vnoise(vLocal * 1.3 + vec2(0.0, uRealTime * 0.7)), vnoise(vLocal * 1.3 + vec2(5.0, -uRealTime * 0.6))) - 0.5;
-  dir = normalize(dir + vec3(w, 0.0) * 0.018 * uShimmer);
-  vec3 beyond = skyColour(dir);
-  // Abaixo do horizonte: chão de areia do outro lado (manchas, dunas baixas, grão), a fundir-se na bruma.
-  if (dir.y < 0.0) {
-    float tg = 1.6 / max(-dir.y, 0.004);
-    vec2 gp = uCameraPos.xz + dir.xz * tg;
-    float sand = 0.78 + 0.32 * fbm(gp * 0.08) + 0.18 * (fbm(gp * 0.9) - 0.5) + 0.12 * (vnoise(gp * 9.0) - 0.5) * exp(-tg * 0.08);
-    float shade = 0.85 + 0.25 * (fbm(gp * 0.03 + 7.0) - 0.5);
-    beyond = mix(beyond * sand * shade, beyond, 1.0 - exp(-tg * 0.012));
-  }
-  // Fenda: abre do centro para fora; à volta da fenda o interior ainda é pedra escura.
   float half_ = mix(0.04, ${(R + 0.05).toFixed(2)}, uOpen);
   float x = abs(vLocal.x);
   float inside = 1.0 - smoothstep(half_ - 0.03, half_, x);
   float edge = exp(-abs(x - half_) * 22.0) * (1.0 - uOpen * 0.7);
-  vec3 stone = vec3(0.01, 0.011, 0.014);
-  // Nos últimos segundos antes da travessia, o outro lado enche-se da bruma em que se vai entrar.
-  beyond = mix(beyond, uVeilColor, uVeil);
-  vec3 col = mix(stone, beyond * (0.85 + 0.15 * uSeam), inside) + uSeamColor * edge * uSeam * 1.6;
-  // Bordo lascado: a pedra entra pela abertura em dentes irregulares, escura contra a luz e com o fio quente.
   float dc = length(vLocal - vec2(0.0, clamp(vLocal.y, ${(BASE + R).toFixed(2)}, ${(BASE + H - R).toFixed(2)}))) - ${R.toFixed(2)};
   float chip = 0.03 + 0.2 * smoothstep(0.35, 0.8, fbm(vLocal * 1.7 + 4.0)) + 0.05 * vnoise(vLocal * 9.0);
-  float rockEdge = smoothstep(-chip - 0.008, -chip + 0.008, dc);
+  float rockEdge = smoothstep(-chip - 0.008, -chip + 0.008, dc) * uOpen;
+  vec3 stone = vec3(0.01, 0.011, 0.014);
   vec3 backlit = uSeamColor * uSeam * (0.05 + 0.08 * fbm(vLocal * 6.0));
-  col = mix(col, backlit, rockEdge * uOpen);
-  col += uSeamColor * exp(-abs(dc + chip) * 60.0) * uSeam * 0.5 * uOpen;
-  gl_FragColor = vec4(col, 1.0);
+  float solid = max(1.0 - inside, rockEdge);
+  vec3 col = mix(stone, backlit, rockEdge * inside);
+  vec3 glow = uSeamColor * (edge * uSeam * 1.6 + exp(-abs(dc + chip) * 60.0) * uSeam * 0.5 * uOpen);
+  float a = max(solid, clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 1.0));
+  if (a < 0.003) discard;
+  gl_FragColor = vec4((col * solid + glow) / max(a, 1e-3), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -241,9 +223,10 @@ export class PortalScene {
       const m = new THREE.Mesh(auraGeo, auraMat); m.position.z = z; m.renderOrder = 31; this.group.add(m); return m;
     });
 
-    this.innerUniforms = { ...shared, ...skyUniforms(), uSeam: { value: 0 }, uOpen: { value: 0 }, uSeamColor: { value: new THREE.Color('#FFD9A0') }, uShimmer: { value: 1 }, uVeilColor: { value: new THREE.Color() }, uVeil: { value: 0 } };
+    this.innerUniforms = { uSeam: { value: 0 }, uOpen: { value: 0 }, uSeamColor: { value: new THREE.Color('#FFD9A0') } };
     this.inner = new THREE.Mesh(new THREE.ShapeGeometry(capsuleShape(-0.02), 40),
-      new THREE.ShaderMaterial({ uniforms: this.innerUniforms, vertexShader: INNER_VERT, fragmentShader: INNER_FRAG, side: THREE.DoubleSide }));
+      new THREE.ShaderMaterial({ uniforms: this.innerUniforms, vertexShader: INNER_VERT, fragmentShader: INNER_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    this.inner.renderOrder = 30;
     this.group.add(this.inner);
 
     // Halo em sprite no topo do aro, visível de longe.
@@ -255,11 +238,13 @@ export class PortalScene {
   // frame: { t, params, beat (0..1), cameraZ, respond (Float32Array 68) }
   update({ t, params, cameraZ, respond }) {
     const c = this.cfg;
-    this.group.visible = t < c.crossing + 25;
+    this.group.visible = t < c.crossing + 90;
     if (!this.group.visible) return;
     const ignite = smooth(c.igniteStart, c.igniteEnd, t);
     const beatGain = t >= c.igniteStart && t < c.crossing ? 0.35 : 0.08;
-    const after = t < c.crossing ? 1 : 1 - 0.7 * smooth(c.crossing, c.crossing + 3, t);
+    // Ao chegar perto, a auréola e a luz baixam: a abertura deixa ver o outro lado em vez de um clarão.
+    const near = smooth(2, 28, Math.abs(cameraZ - this.z));
+    const after = (t < c.crossing ? 1 : 1 - 0.7 * smooth(c.crossing, c.crossing + 3, t)) * (0.25 + 0.75 * near);
     setSkyParams(this.stoneUniforms, params);
     this.stoneUniforms.uIgnite.value = ignite;
     this.stoneUniforms.uBeatGain.value = beatGain;
@@ -272,14 +257,7 @@ export class PortalScene {
     this.auraUniforms.uWidth.value = 0.3 * (1 + 1.5 * widen);
     this.auraUniforms.uCapsule.value.w = s;
     this.halo.material.uniforms.uIntensity.value = (0.04 + 0.08 * ignite) * after;
-    // Do lado de cá vê-se a fase seguinte; depois de atravessar, olhando para trás, vê-se a anterior.
     const before = cameraZ > this.z;
-    setSkyParams(this.innerUniforms, before ? this.next.params : this.prev.params);
-    {
-      const veiled = this.timeline.params(c.crossing + 0.01);
-      this.innerUniforms.uVeilColor.value.setRGB(...veiled.fogColor);
-      this.innerUniforms.uVeil.value = before ? smooth(c.crossing - 6, c.crossing - 0.5, t) : 0;
-    }
     this.innerUniforms.uOpen.value = before ? 0.5 + 0.5 * smooth(c.igniteStart, c.igniteStart + 20, t) : 1;   // já entreaberto desde o início
     this.innerUniforms.uSeam.value = 0.8 + 0.4 * ignite;
     // Luz que vem do portal: ilumina o chão e as lajes à frente.

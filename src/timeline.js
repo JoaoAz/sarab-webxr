@@ -106,28 +106,29 @@ export class Timeline {
   phase(t) { return this.phases[this.phaseIndex(t)]; }
   byId(id) { return this.phases.find((p) => p.id === id); }
   // Parâmetros visuais ao tempo t. Uma transição «blend» mistura a fase anterior com a atual durante
-  // transition.seconds a partir do início; «portal» muda de uma vez (a travessia esconde o corte).
+  // transition.seconds a partir do início. Uma transição «portal» é contínua e centrada na travessia: começa
+  // transition.before segundos antes (10 por omissão) e acaba transition.seconds depois (20), com um leve
+  // espessar da bruma à volta do plano do portal. O mundo é um só: o que está do outro lado já existe e vê-se
+  // pela abertura; só a luz, o céu e a atmosfera mudam, devagar.
   params(t) {
-    const i = this.phaseIndex(t), p = this.phases[i];
+    const i = this.phaseIndex(t), p = this.phases[i], n = this.phases[i + 1];
+    const ntr = n?.transition;
+    if (ntr?.type === 'portal' && t > n.start - (ntr.before ?? 10)) return this.portalBlend(n, t, ntr);
     const tr = p.transition || { type: 'blend', seconds: 0 };
-    if (tr.type === 'portal') return i > 0 ? this.afterPortal(p, t, tr) : p.params;
+    if (tr.type === 'portal') return i > 0 ? this.portalBlend(p, t, tr) : p.params;
     if (i === 0 || !(tr.seconds > 0)) return p.params;
     const x = smooth(p.start, p.start + tr.seconds, t);
     return x >= 1 ? p.params : mix(this.phases[i - 1].params, p.params, x);
   }
-  // Depois da travessia não há corte: as cores, a luz e o céu passam devagar do mundo de antes para o novo
-  // (transition.seconds, 24 s por omissão), dentro de uma bruma quente leve que vai abrindo na primeira metade.
-  afterPortal(p, t, tr) {
-    const secs = tr.seconds ?? 24, x = smooth(p.start, p.start + secs, t);
+  portalBlend(p, t, tr) {
+    const pre = tr.before ?? 10, post = tr.seconds ?? 20;
+    const x = smooth(p.start - pre, p.start + post, t);
     if (x >= 1) return p.params;
-    const prev = this.phases[p.index - 1]?.params ?? p.params;
-    const o = mix(prev, p.params, x);
-    const k = 1 - smooth(p.start, p.start + secs * 0.55, t);
-    const veil = [0.3, 0.22, 0.16];
-    o.fogDensity += 0.06 * k * k;
-    o.fogFalloff *= 1 - 0.5 * k;
-    o.fogColor = o.fogColor.map((c, j) => c + (veil[j] - c) * k * 0.5);
-    o.mistOpacity = Math.min(1, o.mistOpacity + 0.35 * k);
+    const prev = this.phases[p.index - 1].params;
+    const o = x <= 0 ? { ...prev } : mix(prev, p.params, x);
+    const k = Math.max(0, 1 - Math.abs(t - p.start) / 9);
+    o.fogDensity += 0.03 * k * k;
+    o.mistOpacity = Math.min(1, o.mistOpacity + 0.25 * k);
     return o;
   }
   // Fade final para preto (fadeOut na última fase).
