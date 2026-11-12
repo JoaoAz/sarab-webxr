@@ -33,8 +33,10 @@ export function noise3(x, y, z) {
   return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v), L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w);
 }
 // Laje: caixa subdividida, deformada por ruído (faces onduladas, arestas gastas) e com o topo partido.
-export function slab(w, h, d, rnd) {
-  const box = new THREE.BoxGeometry(w, h, d, Math.max(2, Math.round(w / 0.7)), Math.max(4, Math.round(h / 0.9)), 2);
+export function slab(w, h, d, rnd, detail = 1) {
+  const box = detail >= 1
+    ? new THREE.BoxGeometry(w, h, d, Math.max(2, Math.round(w / 0.7)), Math.max(4, Math.round(h / 0.9)), 2)
+    : new THREE.BoxGeometry(w, h, d, Math.max(1, Math.round(w / 0.7 * detail)), Math.max(2, Math.round(h / 0.9 * detail)), 1);
   const p = box.attributes.position, seed = rnd() * 100, top = h / 2;
   for (let i = 0; i < p.count; ++i) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i);

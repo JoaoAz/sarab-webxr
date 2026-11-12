@@ -65,36 +65,13 @@ export class GreyboxScene {
       m.position.set((i - 1) * 4, -2, at(t)); m.rotation.y = 0.3 * (i - 1);
       add('ondas', m, { centreY: 10 });
     }
-    // Portal de fogo: anel que cresce a cada ataque.
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(5, 0.35, 12, 64), material(shared, { albedo: '#1A1010', emissive: '#FF5A1F', family: 5, crack: 0 }));
-    ring.position.set(0, 5, at(299));
-    this.fire = add('fogo', ring, { centreY: 0 });
-    // Arcos vermelhos: pares de pilares; pares e ímpares acendem alternadamente.
-    this.gates = [];
-    for (let t = 304, k = 0; t < 388; t += 7, ++k) {
-      const g = new THREE.Group();
-      const mat = material(shared, { albedo: '#2A2024', emissive: '#D2261E', family: 6, crack: 0.6 });
-      for (const side of [-1, 1]) {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 12, 1.6), mat);
-        p.position.set(side * 4.5, 5, 0);
-        g.add(p);
-      }
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(11, 1.4, 1.6), mat);
-      lintel.position.set(0, 11.5, 0); g.add(lintel);
-      g.position.set(0, 0, at(t));
-      mat.uniforms.uCentre.value.set(0, 6, at(t));
-      this.group.add(g);
-      const item = { phase: 'arcos', mesh: g, mat, glow: 0, parity: k % 2 };
-      this.items.push(item); this.gates.push(item);
-    }
+    // Portal de fogo (anel) e arcos vermelhos (pórticos) retirados: essas fases têm agora o campo de pedras.
     this.beatCount = 0;
   }
   onBeat(beat, t) {
     if (!beat.visual) return;
     ++this.beatCount;
     const id = this.timeline.phase(t).id;
-    if (id === 'fogo') this.fire.glow = 1;
-    if (id === 'arcos') for (const g of this.gates) if (g.parity === this.beatCount % 2) g.glow = 1;
   }
   update({ t, dt }) {
     const p = this.timeline.phase(t);
@@ -106,8 +83,6 @@ export class GreyboxScene {
       const mat = it.mat || it.mesh.material;
       mat.uniforms.uGlow.value = 0.05 + it.glow * (p.id === it.phase ? 1.4 : 0.3);
     }
-    // O anel de fogo incha a cada ataque.
-    this.fire.mesh.scale.setScalar(1 + 0.08 * this.fire.glow);
   }
 }
 

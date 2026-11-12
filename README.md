@@ -31,6 +31,10 @@ Nada é liso nem espelhado. A areia tem ondulações que se interrompem e mudam 
 
 **Texturas CC0 (opcional).** No PC, `node tools/fetch-textures.mjs` descarrega uma textura de areia do Poly Haven (CC0) para `public/textures/sand/` (`albedo.jpg`, `normal.jpg`, `FONTE.txt`); também se pode escolher: `node tools/fetch-textures.mjs coast_sand_01 2k`. Se existirem, misturam-se por cima da areia procedimental, em duas escalas e tingidas pela cor de cada fase; se não, fica tudo procedimental.
 
+## Pilares e cristais
+
+De 1:45 ao fim há um campo de pilares de pedra (cerca de 300), com densidade por fase. Nenhum se sobrepõe a outro e há sempre 6,4 m livres à volta do caminho. Os de perto têm relevo; os de longe são caixas simples, e só se desenham os troços até 260 m à frente. No chão, em vez de arbustos, há pedras maiores e aglomerados de cristais escuros com brilho interior que respira com os graves; a cor de cada fase é `crystalColor` no `timeline.json`.
+
 ## Centelhas e astros
 
 Nas fases escuras, brasas minúsculas sobem do chão e são levadas pelo vento, tremeluzem e apagam-se; reacendem um pouco com os graves. A quantidade e a cor são `sparks` (0 a 1) e `sparkColor` em cada fase do `timeline.json`.
@@ -45,16 +49,16 @@ Muda-se sem recompilar: basta recarregar. Cada fase tem início/fim, transição
 | --- | --- | --- |
 | 0:00–1:00 | Limiar | aspeto final (F2) |
 | 1:00–1:45 | Portal de obsidiana | aspeto final (F3), travessia aos 1:45 |
-| 1:45–2:50 | Campo de monólitos | crepúsculo escuro, ~70 pedras com círculo e porta (`scenes/monolitos.js`) |
-| 2:50–3:40 | Ondas de pedra | céu, luz e greybox (F4) |
+| 1:45–2:50 | Campo de monólitos | crepúsculo de poeira, sem planeta, campo de pilares cheio (`scenes/monolitos.js`) |
+| 2:50–3:40 | Ondas de pedra | noite, arcos em greybox (F4), pilares ralos |
 | 3:40–4:20 | Quebra | idem |
-| 4:20–5:00 | Portal de fogo | idem |
-| 5:00–6:30 | Arcos vermelhos | idem |
-| 6:30–7:00 | Amanhecer | idem, com fade final |
+| 4:20–5:00 | Portal de fogo | escuro, pilares e centelhas (o anel foi retirado) |
+| 5:00–6:30 | Arcos vermelhos | lua grande, corredor de pilares (os pórticos foram retirados) |
+| 6:30–7:00 | Amanhecer | antes do sol nascer, escuro, com fade final |
 
 ## Música e graves
 
-A faixa é procurada por esta ordem: `public/audio/sarab.wav` (a final, nome em `timeline.json` → `audio.track`), `public/audio/sarab-provisoria.ogg` (já incluída), e só se nenhuma existir é gerada no browser. Para regenerar a provisória: `npm run dev` e `node tools/render-provisional.mjs` (precisa do Playwright e do ffmpeg). Com `?debug`, o ecrã final tem um botão para a descarregar em WAV.
+A batida da faixa provisória é grave e esbatida (seno de 92 para 36 Hz, ataque de 18 ms, cauda de 0,6 s filtrada a 150 Hz, com um pouco de reverberação). A faixa é procurada por esta ordem: `public/audio/sarab.wav` (a final, nome em `timeline.json` → `audio.track`), `public/audio/sarab-provisoria.ogg` (já incluída), e só se nenhuma existir é gerada no browser. Para regenerar a provisória: `npm run dev` e `node tools/render-provisional.mjs` (precisa do Playwright e do ffmpeg). Com `?debug`, o ecrã final tem um botão para a descarregar em WAV.
 
 Ao arrancar, a faixa passa por um passa-banda 35–120 Hz (OfflineAudioContext); a energia em janelas de 10 ms dá o nível dos graves e os ataques, afastados pelo menos 0,28 s. Na faixa provisória deteta 639 ataques para 640 kicks. Os clarões visuais ficam limitados a menos de 3 Hz (um ataque a cada 0,34 s no máximo); o registo guarda todos.
 

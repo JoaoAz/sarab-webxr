@@ -205,6 +205,51 @@ function stoneGeometry(detail = 1) {
   g.computeVertexNormals();
   return g;
 }
+// Cristais: aglomerado de prismas hexagonais com ponta, inclinados para fora, de facetas planas.
+function crystalGeometry() {
+  const parts = [];
+  let seed = 31;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const n = 7;
+  for (let i = 0; i < n; ++i) {
+    const r = 0.04 + rnd() * 0.07, h = (i === 0 ? 0.9 : 0.25 + rnd() * 0.55);
+    const body = new THREE.CylinderGeometry(r, r * 1.08, h, 6, 1, false);
+    body.translate(0, h / 2, 0);
+    const tip = new THREE.ConeGeometry(r, r * (1.6 + rnd()), 6, 1, false);
+    tip.translate(0, h + r * 0.8, 0);
+    const g = mergeGeometries([body.toNonIndexed(), tip.toNonIndexed()].map((x) => { x.deleteAttribute('uv'); return x; }));
+    const tilt = i === 0 ? rnd() * 0.15 : 0.25 + rnd() * 0.6, yaw = rnd() * Math.PI * 2;
+    g.rotateZ(tilt); g.rotateY(yaw);
+    g.translate((rnd() - 0.5) * 0.12, -0.05, (rnd() - 0.5) * 0.12);
+    parts.push(g);
+  }
+  const g = mergeGeometries(parts);
+  g.computeVertexNormals();
+  return g;
+}
+const CRYSTAL_FRAG = /* glsl */ `
+${NOISE}
+${FOG}
+${LIGHTING}
+uniform vec3 uColor; uniform vec3 uGlowColor; uniform float uBass; uniform float uRealTime;
+varying vec3 vWorld; varying vec3 vNormal; varying float vSeed; varying float vHeight;
+void main() {
+  vec3 n = normalize(vNormal);
+  vec3 V = normalize(uCameraPos - vWorld);
+  // Vidro fumado escuro: pouca cor difusa, reflexo rasante, brilho interior que sobe para as pontas e
+  // respira devagar com os graves.
+  vec3 col = lightAt(vWorld, n, uColor * (0.6 + 0.4 * vSeed), 0.1) * 0.6;
+  float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
+  vec3 H = normalize(uLightDir + V);
+  col += uLightColor * pow(max(dot(n, H), 0.0), 60.0) * 0.8;
+  float pulse = 0.5 + 0.5 * sin(uRealTime * 0.7 + vSeed * 20.0);
+  float inner = smoothstep(0.0, 1.0, vHeight) * (0.12 + 0.25 * pulse + 0.9 * uBass);
+  col += uGlowColor * (inner * (0.4 + 0.6 * fres) + fres * 0.15);
+  col = applyFog(col, vWorld);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
 function shrubGeometry() {
   const parts = [];
   let seed = 7;
@@ -230,7 +275,7 @@ function shrubGeometry() {
 
 class Scatter {
   // cell: tamanho da célula (m); chance: probabilidade de haver um objeto por célula.
-  constructor(shared, geometry, { cell, chance, radius, scale, color, sway, salt }) {
+  constructor(shared, geometry, { cell, chance, radius, scale, color, sway, salt, frag = SCATTER_FRAG, extra = {} }) {
     this.cell = cell; this.chance = chance; this.radius = radius; this.scale = scale; this.salt = salt;
     const max = Math.ceil((2 * radius / cell + 2) ** 2 * chance * 1.3) + 16;
     const g = new THREE.InstancedBufferGeometry();
@@ -241,8 +286,8 @@ class Scatter {
     g.instanceCount = 0;
     this.max = max;
     this.material = new THREE.ShaderMaterial({
-      uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uTint: { value: new THREE.Color() }, uTintMix: { value: 0.25 }, uSway: { value: sway } },
-      vertexShader: SCATTER_VERT, fragmentShader: SCATTER_FRAG, side: sway ? THREE.DoubleSide : THREE.FrontSide,
+      uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uTint: { value: new THREE.Color() }, uTintMix: { value: 0.25 }, uSway: { value: sway }, ...extra },
+      vertexShader: SCATTER_VERT, fragmentShader: frag, side: sway ? THREE.DoubleSide : THREE.FrontSide,
     });
     this.mesh = new THREE.Mesh(g, this.material);
     this.mesh.frustumCulled = false;
@@ -291,7 +336,9 @@ export class Terrain {
     this.scatter = [
       new Scatter(shared, stoneGeometry(), { cell: 3, chance: 0.22, radius: 45, scale: [0.08, 0.7], color: '#5A5048', sway: 0, salt: 11 }),
       new Scatter(shared, stoneGeometry(0), { cell: 0.9, chance: 0.18, radius: 12, scale: [0.025, 0.09], color: '#4E463F', sway: 0, salt: 47 }),
-      new Scatter(shared, shrubGeometry(), { cell: 6, chance: 0.2, radius: 70, scale: [0.6, 1.6], color: '#5A4E40', sway: 1, salt: 29 }),
+      new Scatter(shared, stoneGeometry(1), { cell: 7, chance: 0.3, radius: 70, scale: [0.6, 2.2], color: '#4A423C', sway: 0, salt: 61 }),
+      new Scatter(shared, crystalGeometry(), { cell: 9, chance: 0.22, radius: 60, scale: [0.5, 2.4], color: '#1C1A24', sway: 0, salt: 29, frag: CRYSTAL_FRAG,
+        extra: { uGlowColor: { value: new THREE.Color('#9C7CFF') } } }),
     ];
     for (const s of this.scatter) this.group.add(s.mesh);
     this.key = '';
@@ -313,7 +360,11 @@ export class Terrain {
     this.uniforms.uSandColor.value.setRGB(...params.sandColor);
     this.uniforms.uDustTint.value.setRGB(...params.sandColor);
     this.uniforms.uRipple.value = params.sandRipple; this.uniforms.uGlint.value = params.sandGlint;
-    for (const s of this.scatter) { s.material.uniforms.uTint.value.setRGB(...params.sandColor); s.update(camera.x, camera.z); }
+    for (const s of this.scatter) {
+      s.material.uniforms.uTint.value.setRGB(...params.sandColor);
+      if (s.material.uniforms.uGlowColor && params.crystalColor) s.material.uniforms.uGlowColor.value.setRGB(...params.crystalColor);
+      s.update(camera.x, camera.z);
+    }
     const key = Math.floor(camera.x / 16) + ',' + Math.floor(camera.z / 16);
     if (key === this.key) return;
     this.key = key;

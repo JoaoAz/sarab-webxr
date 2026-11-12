@@ -1,7 +1,8 @@
-// Campo de monólitos (1:45–2:50): pedras erguidas de vários tamanhos, inclinadas, partidas, caídas e meio
-// enterradas, em grupos e sozinhas, ao longo do caminho. Momentos: um círculo de pedras que se atravessa
-// (≈2:15) e um par alto que faz de porta sobre o caminho (≈2:30). Cada ataque dos graves acende as fendas de
-// uma pedra à frente; o olhar acende as fendas onde se olha. Uma só malha (um desenho).
+// Campo de pedras erguidas: de 1:45 até ao amanhecer, com densidade por fase (cheio nos monólitos e nos
+// antigos arcos, ralo na quebra). Centenas de pilares de vários tamanhos, inclinados, partidos, caídos e
+// meio enterrados; nenhum se sobrepõe a outro nem fica no caminho (|x| livre à volta do dolly). Os de perto
+// têm relevo; os de longe são caixas simples. Malhas por troço de ~80 m, desenhadas só quando estão perto.
+// Cada ataque dos graves acende as fendas de um pilar à frente; o olhar acende as fendas onde se olha.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOISE, FOG, GAZE, LIGHTING, FAMILY_DEFINES, BUMP, ROCK } from '../shaderlib.js';
@@ -56,83 +57,96 @@ export class MonolithField {
     let seed = 90210;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const at = (t) => -timeline.travelled(t);
+    // Densidade (pilares por 100 m de caminho) por fase.
+    const DENSITY = { monolitos: 55, ondas: 22, quebra: 10, fogo: 26, arcos: 48 };
+    const CLEAR = 3.2;                          // metade da largura livre do caminho (m)
+    const placed = [];                          // pegadas {x, z, r}
+    const free = (x, z, r) => {
+      if (Math.abs(x) - r < CLEAR) return false;
+      for (let k = placed.length - 1; k >= 0 && k >= placed.length - 400; --k) {
+        const q = placed[k];
+        if ((q.x - x) ** 2 + (q.z - z) ** 2 < (q.r + r + 0.6) ** 2) return false;
+      }
+      return true;
+    };
     const stones = [];
-    const parts = [];
-    const add = (geo, { x, z, sink = 1.5, yaw = 0, tiltX = 0, tiltZ = 0, lying = false, big = false }) => {
+    const CHUNK = 80;
+    const chunks = new Map();
+    const add = (geo, { x, z, sink, yaw, tiltX, tiltZ, lying, big }) => {
       const id = stones.length;
-      const g = geo;
-      if (lying) { g.rotateZ(Math.PI / 2 + (rnd() - 0.5) * 0.2); }
-      g.rotateX(tiltX); g.rotateZ(tiltZ); g.rotateY(yaw);
-      g.computeBoundingBox();
-      // Pousada no ponto mais baixo do chão debaixo dela (não fica a flutuar numa encosta).
-      const bb = g.boundingBox, r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.5;
+      if (lying) geo.rotateZ(Math.PI / 2 + (rnd() - 0.5) * 0.2);
+      geo.rotateX(tiltX); geo.rotateZ(tiltZ); geo.rotateY(yaw);
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox, r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.5;
       let ground = Infinity;
       for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) ground = Math.min(ground, duneHeight(x + dx, z + dz));
-      g.translate(x, ground - bb.min.y - sink, z);
-      const n = g.attributes.position.count;
-      g.setAttribute('aId', new THREE.BufferAttribute(new Float32Array(n).fill(id), 1));
-      g.setAttribute('aBase', new THREE.BufferAttribute(new Float32Array(n).fill(ground), 1));
-      g.computeBoundingBox();
-      const c = new THREE.Vector3(); g.boundingBox.getCenter(c);
-      stones.push({ id, centre: c, top: g.boundingBox.max.y, big });
-      g.deleteAttribute('uv');
-      parts.push(g);
+      geo.translate(x, ground - bb.min.y - sink, z);
+      const n = geo.attributes.position.count;
+      geo.setAttribute('aId', new THREE.BufferAttribute(new Float32Array(n).fill(id), 1));
+      geo.setAttribute('aBase', new THREE.BufferAttribute(new Float32Array(n).fill(ground), 1));
+      geo.deleteAttribute('uv');
+      geo.computeBoundingBox();
+      const c = new THREE.Vector3(); geo.boundingBox.getCenter(c);
+      stones.push({ id, centre: c, big });
+      const key = Math.floor(z / CHUNK);
+      if (!chunks.has(key)) chunks.set(key, []);
+      chunks.get(key).push(geo);
     };
-    const t0 = this.phase.start + 1, t1 = this.phase.end - 2;
-    // Pedras soltas e grupos ao longo do caminho, mais densas no meio da fase.
-    for (let i = 0; i < 44; ++i) {
-      const t = t0 + (t1 - t0) * (i + rnd()) / 44;
-      const side = rnd() < 0.5 ? -1 : 1;
-      const x = side * (5.5 + Math.pow(rnd(), 1.6) * 60);
-      const z = at(t) + (rnd() - 0.5) * 6;
-      const near = Math.abs(x) < 16;
-      const h = near ? 3 + rnd() * 9 : 5 + Math.pow(rnd(), 0.8) * 18;
-      const w = 1.2 + rnd() * 2.8 * (h / 14 + 0.4), d = 0.9 + rnd() * 1.6;
-      const lying = rnd() < 0.14;
-      add(slab(w, lying ? Math.max(h * 0.7, 4) : h, d, rnd), { x, z, yaw: rnd() * Math.PI, tiltX: (rnd() - 0.5) * 0.3, tiltZ: (rnd() - 0.5) * 0.35, lying, sink: lying ? 0.4 + rnd() * 0.5 : 0.8 + rnd() * 2.5, big: h > 12 });
-      // Às vezes, uma ou duas pedras mais pequenas encostadas.
-      if (rnd() < 0.35) for (let k = 0; k < 1 + Math.floor(rnd() * 2); ++k) {
-        const hx = 1.5 + rnd() * 4;
-        add(slab(0.8 + rnd() * 1.4, hx, 0.6 + rnd(), rnd), { x: x + (rnd() - 0.5) * 7, z: z + (rnd() - 0.5) * 7, yaw: rnd() * Math.PI, tiltX: (rnd() - 0.5) * 0.5, tiltZ: (rnd() - 0.5) * 0.6, sink: 0.5 + rnd() });
+    for (const ph of timeline.phases) {
+      const dens = DENSITY[ph.id];
+      if (!dens) continue;
+      const z0 = at(ph.start + (ph.id === 'monolitos' ? 0.5 : 0)), z1 = at(ph.end);
+      const len = z0 - z1, want = Math.round(len / 100 * dens);
+      let made = 0;
+      for (let tries = 0; made < want && tries < want * 30; ++tries) {
+        // Mais perto do caminho com mais probabilidade, mas também ao longe até 90 m.
+        const side = rnd() < 0.5 ? -1 : 1;
+        const x = side * (CLEAR + 1 + Math.pow(rnd(), 1.7) * 85);
+        const z = z1 + rnd() * len;
+        const near = Math.abs(x) < 22;
+        const lying = rnd() < 0.12;
+        const h = (near ? 2.5 + Math.pow(rnd(), 1.3) * 11 : 4 + Math.pow(rnd(), 0.9) * 20) * (lying ? 0.6 : 1);
+        const w = 0.9 + rnd() * 2.4 * (h / 14 + 0.45), d = 0.7 + rnd() * 1.5;
+        const tiltX = (rnd() - 0.5) * 0.3, tiltZ = (rnd() - 0.5) * 0.34;
+        // Raio da pegada: largura/profundidade, comprimento se estiver deitado, e o que a inclinação desloca o topo.
+        const r = lying ? Math.max(h, w) * 0.55 : Math.hypot(w, d) * 0.5 + h * Math.max(Math.abs(tiltX), Math.abs(tiltZ)) * 0.9;
+        if (!free(x, z, r)) continue;
+        placed.push({ x, z, r });
+        add(slab(w, Math.max(h, 2), d, rnd, near ? 1 : 0.35), { x, z, yaw: rnd() * Math.PI, tiltX, tiltZ, lying, sink: lying ? 0.4 + rnd() * 0.5 : 0.6 + rnd() * 2.2, big: h > 9 });
+        ++made;
       }
     }
-    // Círculo de pedras: o caminho atravessa-o pelo meio.
-    const ringZ = at(134), R = 15;
-    for (let k = 0; k < 9; ++k) {
-      const a = (k + 0.5) / 9 * Math.PI * 2;
-      const x = Math.sin(a) * R, z = ringZ + Math.cos(a) * R;
-      if (Math.abs(x) < 4) continue;
-      const h = 7 + rnd() * 5;
-      add(slab(2.2 + rnd(), h, 1.3, rnd), { x, z, yaw: -a + Math.PI / 2, tiltX: (rnd() - 0.5) * 0.12, tiltZ: (rnd() - 0.5) * 0.12, sink: 1, big: true });
-    }
-    // Porta: duas pedras altas de cada lado do caminho, uma ligeiramente inclinada para a outra.
-    const gateZ = at(152);
-    add(slab(2.6, 19, 1.8, rnd), { x: -4.6, z: gateZ, yaw: 0.05, tiltZ: -0.06, sink: 1.5, big: true });
-    add(slab(2.4, 17, 1.7, rnd), { x: 4.8, z: gateZ - 0.6, yaw: -0.08, tiltZ: 0.1, sink: 1.5, big: true });
-    const geo = mergeGeometries(parts);
-    geo.computeVertexNormals();
     this.uniforms = { ...shared, uVeinColor: { value: new THREE.Color('#FF9A48') }, uLit: { value: new THREE.Vector4(-1, 0, -1, 0) }, uBeatGain: { value: 1 } };
-    this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG }));
-    this.mesh.frustumCulled = false;
-    this.group.add(this.mesh);
+    const material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG });
+    this.chunks = [];
+    for (const [key, parts] of chunks) {
+      const geo = mergeGeometries(parts);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      this.chunks.push({ mesh, zMin: key * CHUNK, zMax: (key + 1) * CHUNK });
+    }
     this.stones = stones;
-    // As pedras grandes perto do caminho contam para o olhar (família monólitos).
-    this.attentionStones = stones.filter((s) => s.big && Math.abs(s.centre.x) < 30);
+    this.attentionStones = stones.filter((s) => s.big && Math.abs(s.centre.x) < 25).slice(0, 60);
     this.cameraZ = 0;
+    this.tStart = this.phase.start - 6;
   }
   onBeat(beat, t) {
-    if (!beat.visual || this.timeline.phase(t).id !== 'monolitos') return;
-    // Acende uma pedra à frente (5 a 70 m), diferente da última.
-    const ahead = this.stones.filter((s) => s.centre.z < this.cameraZ - 5 && s.centre.z > this.cameraZ - 70 && s.id !== this.uniforms.uLit.value.x);
+    if (!beat.visual || t < this.phase.start) return;
+    // Acende um pilar à frente (5 a 70 m), diferente do último.
+    const u = this.uniforms.uLit.value;
+    const ahead = this.stones.filter((s) => s.centre.z < this.cameraZ - 5 && s.centre.z > this.cameraZ - 70 && s.id !== u.x);
     if (!ahead.length) return;
     const s = ahead[Math.floor(Math.random() * ahead.length)];
-    const u = this.uniforms.uLit.value;
     u.z = u.x; u.w = u.y; u.x = s.id; u.y = 1;
   }
   update({ t, dt, cameraZ }) {
     this.cameraZ = cameraZ;
-    this.group.visible = t > this.phase.start - 6 && t < this.phase.end + 10;
-    const u = this.uniforms.uLit.value, k = Math.exp(-dt * 3.2);
+    this.group.visible = t > this.tStart;
+    // Só os troços até 260 m à frente e 60 m atrás.
+    for (const c of this.chunks) c.mesh.visible = c.zMax > cameraZ - 260 && c.zMin < cameraZ + 60;
+    const u = this.uniforms.uLit.value, k = Math.exp(-dt * 2.4);
     u.y *= k; u.w *= k;
   }
 }

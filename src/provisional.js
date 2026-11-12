@@ -76,12 +76,15 @@ function scheduleBlock(ctx, events, t0, noise, ir) {
   const wet = new GainNode(ctx, { gain: 0.35 });
   reverb.connect(wet).connect(master);
   let r = 0;
+  // Kick grave e esbatido: começa mais baixo, desce devagar, ataque suave, cauda longa e filtrada.
   const kick = (t) => {
-    const o = new OscillatorNode(ctx, { type: 'sine', frequency: 150 });
-    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.09);
+    const o = new OscillatorNode(ctx, { type: 'sine', frequency: 92 });
+    o.frequency.setValueAtTime(92, t); o.frequency.exponentialRampToValueAtTime(36, t + 0.2);
+    const f = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 150, Q: 0.5 });
     const g = new GainNode(ctx, { gain: 0 });
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.0, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-    o.connect(g).connect(master); o.start(t); o.stop(t + 0.36);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.95, t + 0.018); g.gain.exponentialRampToValueAtTime(0.001, t + 0.62);
+    const send = new GainNode(ctx, { gain: 0.25 });
+    o.connect(f).connect(g).connect(master); g.connect(send).connect(reverb); o.start(t); o.stop(t + 0.65);
   };
   const noiseHit = (t, { type = 'bandpass', freq = 1000, q = 1, gain = 0.2, decay = 0.08 }) => {
     const s = new AudioBufferSourceNode(ctx, { buffer: noise });
