@@ -1,0 +1,135 @@
+// Céu em shader: gradiente por fase, brilho no horizonte, estrelas, lua, planeta ou sol, e bruma no horizonte.
+// Infinitamente longe (cúpula que segue a câmara), por isso não tem costuras nem escala errada em estéreo.
+// O mesmo material serve o interior do portal com os parâmetros da fase seguinte (ver scenes/portal.js).
+import * as THREE from 'three';
+import { NOISE, GAZE, FAMILY_DEFINES } from './shaderlib.js';
+
+export const SKY_FUNCTION = /* glsl */ `
+uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGlow; uniform float uGlowHeight; uniform float uStars;
+uniform vec3 uAstroDir; uniform float uAstroSize; uniform vec3 uAstroColor; uniform float uAstroHalo; uniform vec3 uAstroKind;
+uniform vec3 uSecondDir; uniform float uSecondSize; uniform vec3 uSkyFog; uniform float uHaze; uniform float uSkyTime;
+uniform float uAstroGaze; uniform float uAstroFade;
+
+vec3 discCoords(vec3 dir, vec3 centre, float radiusDeg) {
+  vec3 up = abs(centre.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+  vec3 t = normalize(cross(up, centre)), b = cross(centre, t);
+  float c = dot(dir, centre);
+  vec2 q = vec2(dot(dir, t), dot(dir, b)) / max(c, 1e-3);
+  return vec3(q / tan(radians(radiusDeg) * 0.5), c);
+}
+// Um corpo celeste: disco iluminado com textura de ruído, limbo escurecido e halo.
+vec3 body(vec3 dir, vec3 centre, float size, float kindMoon, float kindPlanet, float kindSun, vec3 colour, float halo, float gaze, out float cover) {
+  cover = 0.0;
+  if (size <= 0.0) return vec3(0.0);
+  vec3 dc = discCoords(dir, centre, size);
+  float r = length(dc.xy);
+  float ang = acos(clamp(dot(dir, centre), -1.0, 1.0));
+  float haloR = radians(size) * 0.5;
+  // Halo largo (e maior quando se olha para o astro: família astros, propriedade grow).
+  float grow = 1.0 + 1.5 * gaze;
+  vec3 col = colour * halo * (0.6 * exp(-ang / (haloR * 2.5 * grow)) + 0.25 * exp(-ang / (haloR * 9.0 * grow)));
+  if (dc.z > 0.0 && r < 1.0) {
+    vec3 n = vec3(dc.xy, sqrt(1.0 - r * r));
+    vec2 uv = dc.xy * 3.0;
+    float maria = fbm(uv + 4.0) * 0.6 + fbm(uv * 3.1) * 0.25;
+    float moonAlb = 0.62 + 0.38 * smoothstep(0.35, 0.65, maria) - 0.18 * smoothstep(0.55, 0.75, fbm(uv * 1.7 + 9.0));
+    // Planeta: faixas horizontais suaves e um lado em sombra.
+    float bands = 0.82 + 0.18 * sin(dc.y * 7.0 + fbm(uv * 0.7) * 3.0);
+    float lit = kindPlanet > 0.5 ? smoothstep(-0.55, 0.65, dot(n, normalize(vec3(-0.45, 0.35, 0.8)))) : 1.0;
+    float limb = mix(1.0, pow(n.z, 0.45), 0.85);
+    float alb = kindMoon * moonAlb + kindPlanet * bands + kindSun * 6.0;
+    vec3 surface = colour * alb * lit * limb * (1.0 + 0.5 * gaze);
+    // Atrás da tempestade o planeta fica velado pela poeira.
+    surface = mix(surface, uSkyFog * 1.2, uHaze * 0.5 * kindPlanet);
+    float edge = smoothstep(1.0, 0.985, r);
+    col = mix(col, surface, edge);
+    cover = edge;
+  }
+  return col;
+}
+vec3 stars(vec3 dir) {
+  vec3 p = dir * 260.0;
+  vec3 cell = floor(p), f = fract(p);
+  float h = hash13(cell);
+  if (h < 0.965) return vec3(0.0);
+  vec3 c = vec3(hash13(cell + 1.7), hash13(cell + 5.3), hash13(cell + 9.1)) * 0.6 + 0.2;
+  float d = length(f - c);
+  float twinkle = 0.75 + 0.25 * sin(uSkyTime * (1.5 + 3.0 * h) + h * 40.0);
+  float b = smoothstep(0.16, 0.0, d) * pow((h - 0.965) / 0.035, 2.0) * twinkle;
+  vec3 tint = mix(vec3(0.75, 0.82, 1.0), vec3(1.0, 0.9, 0.78), hash13(cell + 3.3));
+  return tint * b * 2.2;
+}
+vec3 skyColour(vec3 dir) {
+  float y = dir.y;
+  float up = clamp(y, 0.0, 1.0);
+  vec3 col = mix(uHorizon, uZenith, pow(up, 0.55));
+  // Brilho quente junto ao horizonte, mais forte na direção do astro.
+  float towards = 0.5 + 0.5 * dot(normalize(vec3(dir.x, 0.0, dir.z) + 1e-5), normalize(vec3(uAstroDir.x, 0.0, uAstroDir.z) + 1e-5));
+  col += uGlow * exp(-max(y, 0.0) / max(uGlowHeight, 0.01)) * (0.35 + 0.65 * towards) * 0.6;
+  float starMask = smoothstep(0.02, 0.25, y) * uStars;
+  col += stars(dir) * starMask;
+  float cover1, cover2;
+  vec3 a = body(dir, uAstroDir, uAstroSize, uAstroKind.x, uAstroKind.y, uAstroKind.z, uAstroColor, uAstroHalo, uAstroGaze, cover1);
+  vec3 b = body(dir, uSecondDir, uSecondSize, 1.0, 0.0, 0.0, uAstroColor * 0.9, uAstroHalo * 0.6, 0.0, cover2);
+  cover1 *= uAstroFade; cover2 *= uAstroFade; a *= uAstroFade; b *= uAstroFade;
+  col = col * (1.0 - max(cover1, cover2) * 0.95) + a + b;
+  // Bruma no horizonte: as dunas ao longe fundem-se com o céu.
+  float haze = exp(-max(y, 0.0) * 9.0);
+  col = mix(col, uSkyFog, clamp(haze * (0.55 + 0.45 * uHaze), 0.0, 1.0) * (y < 0.0 ? 1.0 : 0.85));
+  return col;
+}
+`;
+
+export function skyUniforms() {
+  return {
+    uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
+    uGlowHeight: { value: 0.15 }, uStars: { value: 1 },
+    uAstroDir: { value: new THREE.Vector3(0, 0.5, -1).normalize() }, uAstroSize: { value: 3 }, uAstroColor: { value: new THREE.Color(1, 1, 1) },
+    uAstroHalo: { value: 0.4 }, uAstroKind: { value: new THREE.Vector3(1, 0, 0) },
+    uSecondDir: { value: new THREE.Vector3(0.4, 0.6, -1).normalize() }, uSecondSize: { value: 0 },
+    uSkyFog: { value: new THREE.Color() }, uHaze: { value: 0 }, uSkyTime: { value: 0 }, uAstroGaze: { value: 0 }, uAstroFade: { value: 1 },
+  };
+}
+// Copia os parâmetros de uma fase (Timeline.params) para os uniforms do céu.
+export function setSkyParams(u, p) {
+  u.uZenith.value.setRGB(...p.skyZenith); u.uHorizon.value.setRGB(...p.skyHorizon); u.uGlow.value.setRGB(...p.skyGlow);
+  u.uGlowHeight.value = p.glowHeight; u.uStars.value = p.stars;
+  u.uAstroDir.value.set(...p.astroDir); u.uAstroSize.value = p.astroSize; u.uAstroColor.value.setRGB(...p.astroColor);
+  u.uAstroHalo.value = p.astroHalo; u.uAstroKind.value.set(p.astro_moon, p.astro_planet, p.astro_sun);
+  u.uSecondDir.value.set(...p.astroSecondDir); u.uSecondSize.value = p.astroSecondSize; u.uAstroFade.value = p.astroFade ?? 1;
+  u.uSkyFog.value.setRGB(...p.fogColor); u.uHaze.value = Math.min(1, p.fogDensity * 40);
+}
+
+const VERT = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = normalize((modelMatrix * vec4(position, 0.0)).xyz);
+  vec4 p = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position, 1.0)).xyz, 1.0);
+  // Sempre no plano mais longe, com teste de profundidade: o céu nunca tapa a geometria, seja qual for a
+  // ordem de desenho (em WebXR o three.js pode desenhá-lo depois do chão).
+  gl_Position = vec4(p.xy, p.w * 0.999999, p.w);
+}`;
+const FRAG = /* glsl */ `
+${NOISE}
+${FAMILY_DEFINES}
+${GAZE}
+${SKY_FUNCTION}
+varying vec3 vDir;
+void main() {
+  vec3 col = skyColour(normalize(vDir));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+export class Sky {
+  constructor(shared) {
+    this.uniforms = { ...skyUniforms(), u_point: shared.u_point, u_respond: shared.u_respond, u_trail: shared.u_trail };
+    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, depthWrite: false, depthTest: true, side: THREE.BackSide });
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), this.material);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = -100;
+    // A cúpula segue a câmara (fica sempre no infinito).
+    this.mesh.onBeforeRender = (_r, _s, camera) => { camera.getWorldPosition(this.mesh.position); this.mesh.updateMatrixWorld(); };
+  }
+  set(params, realTime, astroGaze) { setSkyParams(this.uniforms, params); this.uniforms.uSkyTime.value = realTime; this.uniforms.uAstroGaze.value = astroGaze; }
+}

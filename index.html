@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sarāb</title>
+  <!-- Sem build (Live Server): o three vem do jsdelivr pelo importmap. Com o Vite, o three vem do node_modules. -->
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    } }
+  </script>
+  <style>
+    :root { --ink: #ece4d8; --muted: #a39887; --faint: #6d6458; --line: #2c2620; --panel: rgba(255, 240, 220, 0.03); --accent: #ffc46a; --accent2: #b07a5c; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #05070c; color: var(--ink); font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased; }
+    canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    [hidden] { display: none !important; }
+    #overlay { position: fixed; inset: 0; z-index: 2; overflow-y: auto; display: flex; padding: 28px 16px;
+      background: radial-gradient(ellipse 60% 45% at 50% 30%, rgba(255, 196, 106, 0.08), transparent 70%), linear-gradient(#05070c, #0d121c 70%, #1a1712); }
+    .card { margin: auto; width: min(460px, 100%); display: flex; flex-direction: column; align-items: center; gap: 22px; }
+    h1 { font-weight: 300; letter-spacing: 0.5em; font-size: 26px; margin: 0 0 0 0.5em; }
+    .sub { margin-top: -14px; font-size: 12.5px; color: var(--muted); letter-spacing: 0.08em; }
+    .controls { position: relative; width: 100%; border-radius: 10px; background: var(--panel); padding: 6px 18px; --p: 0; }
+    .controls::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+      background: linear-gradient(90deg, var(--accent2), var(--accent)) 0 0 / calc(var(--p) * 100%) 100% no-repeat, var(--line);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); transition: background-size 0.2s linear; }
+    .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .controls h2 { font-size: 11px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--faint); margin: 12px 0 2px; }
+    #status { font-size: 11.5px; color: var(--faint); letter-spacing: 0.04em; text-align: right; }
+    .row { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+    .head + .row { border-top: 0; }
+    .row .what small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+    .icon { justify-self: center; opacity: 0.85; }
+    kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; font: 500 12px/1 ui-monospace, Consolas, monospace;
+      color: var(--ink); background: linear-gradient(#211d18, #15120f); border: 1px solid #3d362e; border-bottom-width: 2px; border-radius: 6px; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .actions button { all: unset; cursor: pointer; padding: 10px 34px; font-size: 13px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink);
+      border: 1px solid #5a5044; border-radius: 999px; transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s; }
+    .actions button:disabled { opacity: 0.35; cursor: default; }
+    .actions button:not(:disabled):hover, .actions button:not(:disabled):focus-visible { border-color: var(--accent); box-shadow: 0 0 18px rgba(255, 196, 106, 0.3); }
+    #vr { border-color: #8a6a4e; }
+    .tools { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 12px; }
+    .tools button { all: unset; cursor: pointer; color: var(--muted); border-bottom: 1px dotted var(--faint); }
+    #hint { font-size: 12px; color: var(--faint); text-align: center; margin-top: -8px; }
+    #lock { all: unset; cursor: pointer; position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 1; font-size: 12px; letter-spacing: 0.08em;
+      padding: 8px 18px; border: 1px solid #5a5044; border-radius: 999px; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
+    #hud { position: fixed; left: 8px; top: 6px; z-index: 1; font: 11px/1.45 ui-monospace, monospace; color: #c9bfae; white-space: pre; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="overlay">
+    <div class="card">
+      <h1>SARĀB</h1>
+      <div class="sub">uma viagem sentada pelo deserto · ~7 min</div>
+      <section class="controls" id="controls" aria-label="Controlos">
+        <div class="head"><h2>Como funciona</h2><span id="status" role="status">A carregar…</span></div>
+        <div class="row">
+          <svg class="icon" width="22" height="32" viewBox="0 0 22 32" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="29" rx="9.5"/><line x1="11" y1="6" x2="11" y2="11" stroke-linecap="round"/></svg>
+          <div class="what">Olhar<small>A câmara avança sozinha. Olha à volta: a pedra, a areia e a bruma para onde olhas reagem e tocam notas, santur à esquerda e vidro à direita. No óculos, basta mexer a cabeça.</small></div>
+        </div>
+        <div class="row">
+          <span class="icon"><kbd>Esc</kbd></span>
+          <div class="what">Soltar o rato<small>Clica no ecrã para voltar a olhar. Com <code>?debug</code>: <kbd>Espaço</kbd> pausa, <kbd>←</kbd><kbd>→</kbd> ±10 s, <kbd>PgUp</kbd><kbd>PgDn</kbd> fase, <kbd>L</kbd> registo.</small></div>
+        </div>
+      </section>
+      <div class="actions">
+        <button id="start" disabled>A carregar</button>
+        <button id="vr" hidden disabled>Entrar em VR</button>
+      </div>
+      <div class="tools" id="tools" hidden>
+        <button id="wav" type="button">Descarregar a faixa provisória (WAV)</button>
+        <button id="log" type="button">Descarregar o registo da sessão</button>
+      </div>
+      <div id="hint">Melhor com auscultadores</div>
+    </div>
+  </div>
+  <button id="lock" hidden>Clica para voltar a olhar com o rato</button>
+  <div id="hud" hidden></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,498 @@
+{
+  "_comentario": "Cronologia da Sarāb. Tempos em segundos da faixa. Mudar aqui não precisa de recompilar: basta recarregar a página. Cores em hexadecimal sRGB; direções dos astros em graus (azimute 0 = em frente, positivo à direita; elevação acima do horizonte).",
+  "duration": 420,
+  "bpm": 136,
+  "beatsPerBar": 4,
+  "camera": {
+    "eyeHeight": 1.6,
+    "speedKeys": [
+      [
+        0,
+        3.0
+      ],
+      [
+        388,
+        3.0
+      ],
+      [
+        412,
+        0.4
+      ],
+      [
+        420,
+        0.0
+      ]
+    ]
+  },
+  "audio": {
+    "track": "audio/sarab.wav",
+    "bassLowHz": 35,
+    "bassHighHz": 120,
+    "windowMs": 10,
+    "minGapSeconds": 0.28
+  },
+  "phases": [
+    {
+      "id": "limiar",
+      "name": "Limiar",
+      "start": 0,
+      "end": 60,
+      "transition": {
+        "type": "blend",
+        "seconds": 6
+      },
+      "sky": {
+        "zenith": "#05080F",
+        "horizon": "#22324A",
+        "glow": "#3B4A5A",
+        "glowHeight": 0.16,
+        "stars": 1.0
+      },
+      "astro": {
+        "kind": "moon",
+        "azimuth": -8,
+        "elevation": 34,
+        "size": 3.2,
+        "color": "#E8EEF6",
+        "halo": 0.5
+      },
+      "light": {
+        "color": "#9DB3D6",
+        "intensity": 0.85,
+        "azimuth": -8,
+        "elevation": 34
+      },
+      "ambient": {
+        "sky": "#1A2638",
+        "ground": "#0A0D14",
+        "intensity": 0.55
+      },
+      "fog": {
+        "color": "#1E2B40",
+        "density": 0.0065,
+        "heightFalloff": 0.09
+      },
+      "sand": {
+        "color": "#5F6E86",
+        "ripple": 1.0,
+        "glint": 1.0
+      },
+      "mist": {
+        "color": "#3A4C66",
+        "opacity": 0.38
+      },
+      "dust": {
+        "color": "#9FB2CF",
+        "amount": 0.25
+      },
+      "exposure": 1.0,
+      "sparks": 0.35,
+      "sparkColor": "#FFC27A"
+    },
+    {
+      "id": "portal",
+      "name": "Portal de obsidiana",
+      "start": 60,
+      "end": 105,
+      "transition": {
+        "type": "blend",
+        "seconds": 20
+      },
+      "sky": {
+        "zenith": "#070A12",
+        "horizon": "#3B4A5A",
+        "glow": "#B07A5C",
+        "glowHeight": 0.1,
+        "stars": 0.75
+      },
+      "astro": {
+        "kind": "moon",
+        "azimuth": -8,
+        "elevation": 34,
+        "size": 3.2,
+        "color": "#E8EEF6",
+        "halo": 0.5
+      },
+      "light": {
+        "color": "#C8B9A8",
+        "intensity": 0.9,
+        "azimuth": -8,
+        "elevation": 34
+      },
+      "ambient": {
+        "sky": "#2A3442",
+        "ground": "#1C1410",
+        "intensity": 0.6
+      },
+      "fog": {
+        "color": "#34404F",
+        "density": 0.0055,
+        "heightFalloff": 0.08
+      },
+      "sand": {
+        "color": "#7A5C50",
+        "ripple": 1.0,
+        "glint": 0.8
+      },
+      "mist": {
+        "color": "#5C5A63",
+        "opacity": 0.32
+      },
+      "dust": {
+        "color": "#E8C9A8",
+        "amount": 0.3
+      },
+      "exposure": 1.0,
+      "portal": {
+        "igniteStart": 60,
+        "igniteEnd": 100,
+        "crossing": 105
+      },
+      "sparks": 0.55,
+      "sparkColor": "#FFB868"
+    },
+    {
+      "id": "monolitos",
+      "name": "Campo de monólitos",
+      "start": 105,
+      "end": 170,
+      "transition": {
+        "type": "portal"
+      },
+      "sky": {
+        "zenith": "#160D0B",
+        "horizon": "#5E3219",
+        "glow": "#9A5428",
+        "glowHeight": 0.18,
+        "stars": 0.15
+      },
+      "astro": {
+        "kind": "planet",
+        "azimuth": 4,
+        "elevation": 14,
+        "size": 22,
+        "color": "#C9874A",
+        "halo": 0.4
+      },
+      "light": {
+        "color": "#E09458",
+        "intensity": 0.6,
+        "azimuth": 62,
+        "elevation": 16
+      },
+      "ambient": {
+        "sky": "#5A3A26",
+        "ground": "#26170E",
+        "intensity": 0.55
+      },
+      "fog": {
+        "color": "#43271A",
+        "density": 0.026,
+        "heightFalloff": 0.06
+      },
+      "sand": {
+        "color": "#7A5434",
+        "ripple": 0.7,
+        "glint": 0.35
+      },
+      "mist": {
+        "color": "#7A4E30",
+        "opacity": 0.4
+      },
+      "dust": {
+        "color": "#A87448",
+        "amount": 0.8
+      },
+      "exposure": 0.85,
+      "sparks": 0.45,
+      "sparkColor": "#FF9A48"
+    },
+    {
+      "id": "ondas",
+      "name": "Ondas de pedra",
+      "start": 170,
+      "end": 220,
+      "transition": {
+        "type": "blend",
+        "seconds": 10
+      },
+      "sky": {
+        "zenith": "#1E7C86",
+        "horizon": "#7FC9C0",
+        "glow": "#F3D9A4",
+        "glowHeight": 0.12,
+        "stars": 0.0
+      },
+      "astro": {
+        "kind": "planet",
+        "azimuth": -18,
+        "elevation": 22,
+        "size": 16,
+        "color": "#F3E6D0",
+        "halo": 0.4
+      },
+      "light": {
+        "color": "#FFF0D8",
+        "intensity": 1.5,
+        "azimuth": 40,
+        "elevation": 48
+      },
+      "ambient": {
+        "sky": "#5FB3B0",
+        "ground": "#8A4A22",
+        "intensity": 0.8
+      },
+      "fog": {
+        "color": "#9AD0C6",
+        "density": 0.004,
+        "heightFalloff": 0.06
+      },
+      "sand": {
+        "color": "#D0773A",
+        "ripple": 1.0,
+        "glint": 0.25
+      },
+      "mist": {
+        "color": "#F3D9A4",
+        "opacity": 0.15
+      },
+      "dust": {
+        "color": "#F3D9A4",
+        "amount": 0.2
+      },
+      "exposure": 1.0,
+      "sparks": 0.0
+    },
+    {
+      "id": "quebra",
+      "name": "Quebra",
+      "start": 220,
+      "end": 260,
+      "transition": {
+        "type": "blend",
+        "seconds": 8
+      },
+      "sky": {
+        "zenith": "#020305",
+        "horizon": "#11151C",
+        "glow": "#1B212B",
+        "glowHeight": 0.08,
+        "stars": 0.4
+      },
+      "astro": {
+        "kind": "moon",
+        "azimuth": 0,
+        "elevation": 12,
+        "size": 2.6,
+        "color": "#8C939E",
+        "halo": 0.25
+      },
+      "light": {
+        "color": "#7C8594",
+        "intensity": 0.25,
+        "azimuth": 0,
+        "elevation": 12
+      },
+      "ambient": {
+        "sky": "#0C1016",
+        "ground": "#05070A",
+        "intensity": 0.35
+      },
+      "fog": {
+        "color": "#0D1117",
+        "density": 0.004,
+        "heightFalloff": 0.1
+      },
+      "sand": {
+        "color": "#3C434E",
+        "ripple": 0.15,
+        "glint": 0.6
+      },
+      "mist": {
+        "color": "#1C222C",
+        "opacity": 0.25
+      },
+      "dust": {
+        "color": "#AAB2BF",
+        "amount": 0.6
+      },
+      "exposure": 0.5,
+      "sparks": 0.7,
+      "sparkColor": "#C8D4FF"
+    },
+    {
+      "id": "fogo",
+      "name": "Portal de fogo",
+      "start": 260,
+      "end": 300,
+      "transition": {
+        "type": "blend",
+        "seconds": 6
+      },
+      "sky": {
+        "zenith": "#0E0D10",
+        "horizon": "#2A1210",
+        "glow": "#B3201A",
+        "glowHeight": 0.06,
+        "stars": 0.15
+      },
+      "astro": {
+        "kind": "none"
+      },
+      "light": {
+        "color": "#FF5A1F",
+        "intensity": 0.6,
+        "azimuth": 0,
+        "elevation": 6
+      },
+      "ambient": {
+        "sky": "#1A0F0E",
+        "ground": "#0E0D10",
+        "intensity": 0.45
+      },
+      "fog": {
+        "color": "#1C1012",
+        "density": 0.012,
+        "heightFalloff": 0.12
+      },
+      "sand": {
+        "color": "#2A2426",
+        "ripple": 0.3,
+        "glint": 0.5
+      },
+      "mist": {
+        "color": "#3A2420",
+        "opacity": 0.5
+      },
+      "dust": {
+        "color": "#FF7A3A",
+        "amount": 0.7
+      },
+      "exposure": 1.0,
+      "sparks": 1.0,
+      "sparkColor": "#FF7A30"
+    },
+    {
+      "id": "arcos",
+      "name": "Arcos vermelhos",
+      "start": 300,
+      "end": 390,
+      "transition": {
+        "type": "blend",
+        "seconds": 4
+      },
+      "sky": {
+        "zenith": "#060A16",
+        "horizon": "#0B1224",
+        "glow": "#D2261E",
+        "glowHeight": 0.04,
+        "stars": 0.5
+      },
+      "astro": {
+        "kind": "moon",
+        "azimuth": 0,
+        "elevation": 20,
+        "size": 14,
+        "color": "#C9CCD3",
+        "halo": 0.3,
+        "second": {
+          "azimuth": 28,
+          "elevation": 38,
+          "size": 2.4
+        }
+      },
+      "light": {
+        "color": "#AEB4C2",
+        "intensity": 0.7,
+        "azimuth": 0,
+        "elevation": 20
+      },
+      "ambient": {
+        "sky": "#121A30",
+        "ground": "#3A0E0C",
+        "intensity": 0.55
+      },
+      "fog": {
+        "color": "#0F1426",
+        "density": 0.006,
+        "heightFalloff": 0.08
+      },
+      "sand": {
+        "color": "#7A2A1E",
+        "ripple": 0.9,
+        "glint": 0.4
+      },
+      "mist": {
+        "color": "#3A1A22",
+        "opacity": 0.3
+      },
+      "dust": {
+        "color": "#D2261E",
+        "amount": 0.3
+      },
+      "exposure": 1.0,
+      "sparks": 0.5,
+      "sparkColor": "#FFB070"
+    },
+    {
+      "id": "amanhecer",
+      "name": "Amanhecer",
+      "start": 390,
+      "end": 420,
+      "transition": {
+        "type": "blend",
+        "seconds": 18
+      },
+      "sky": {
+        "zenith": "#3A4E78",
+        "horizon": "#F2B8A0",
+        "glow": "#FFD9A0",
+        "glowHeight": 0.2,
+        "stars": 0.0
+      },
+      "astro": {
+        "kind": "sun",
+        "azimuth": 0,
+        "elevation": 2,
+        "size": 3.0,
+        "color": "#FFE2B0",
+        "halo": 1.0
+      },
+      "light": {
+        "color": "#FFD2A8",
+        "intensity": 1.1,
+        "azimuth": 0,
+        "elevation": 4
+      },
+      "ambient": {
+        "sky": "#8A8FB0",
+        "ground": "#6A4A3A",
+        "intensity": 0.8
+      },
+      "fog": {
+        "color": "#D9A898",
+        "density": 0.008,
+        "heightFalloff": 0.06
+      },
+      "sand": {
+        "color": "#C8967A",
+        "ripple": 1.0,
+        "glint": 0.5
+      },
+      "mist": {
+        "color": "#F2C8B0",
+        "opacity": 0.35
+      },
+      "dust": {
+        "color": "#FFE2B0",
+        "amount": 0.5
+      },
+      "exposure": 1.0,
+      "fadeOut": {
+        "start": 414,
+        "end": 420
+      },
+      "sparks": 0.0
+    }
+  ]
+}
