@@ -1,13 +1,11 @@
-// Formações do deserto: de 1:45 até ao amanhecer, com densidade e tipos por fase. Rochas esculpidas pelo
-// vento (cogumelos e «árvores» de pedra com pé claro e chapéu escuro, arcos, concreções de bolhas, discos
-// meio enterrados, blocos de basalto negro, dorsos de arenito em ondas) e, pontualmente, estruturas polidas
-// (pirâmides e lâminas de espelho escuro). Algumas são monumentais e veem-se de longe.
-// Nenhuma se sobrepõe a outra nem fica no caminho (|x| livre à volta do dolly). Malhas por troço de 80 m,
-// desenhadas só quando estão perto; as monumentais ficam sempre ligadas (o nevoeiro trata da distância).
-// As batidas acendem os fios de luz das estruturas polidas; a pedra natural fica natural.
+// Formações do deserto: de 1:45 até ao amanhecer, poucas e gigantes (35 a 150 m), sempre a mais de 38 m do
+// caminho, para se ler a forma contra o céu e o nevoeiro e não a textura. Rochas esculpidas pelo vento:
+// cogumelos e «árvores» de pedra com pé claro em estratos e chapéu ferruginoso, arcos, dorsos de arenito em
+// ondas e montes de blocos de basalto negro. Os tipos e a densidade mudam de fase para fase; há quatro
+// monumentais (MONUMENTS). Nenhuma se sobrepõe a outra.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NOISE, FOG, GAZE, LIGHTING, FAMILY_DEFINES, BUMP, ROCK } from '../shaderlib.js';
+import { NOISE, FOG, LIGHTING, BUMP, ROCK } from '../shaderlib.js';
 import { duneHeight } from '../dunes.js';
 import { noise3 } from './portal.js';
 
@@ -81,44 +79,6 @@ void main() {
   vec3 H = normalize(uLightDir + V);
   col += uLightColor * pow(max(dot(nn, H), 0.0), 24.0) * spec * (1.0 - rs.cavity);
   col += uAmbientSky * pow(1.0 - max(dot(nn, V), 0.0), 4.0) * spec * 0.5;
-  gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-
-// Polido: espelho escuro e liso que reflete o céu e o chão, juntas finas entre painéis e fios de luz nas
-// arestas que acendem com as batidas (forte na estrutura escolhida, ténue nas outras) e com o olhar.
-const MIRROR_FRAG = /* glsl */ `
-${NOISE}
-${FAMILY_DEFINES}
-${FOG}
-${GAZE}
-${LIGHTING}
-uniform vec3 uVeinColor; uniform vec4 uLit; uniform float uBeat; uniform float uRealTime; uniform vec3 uDustTint;
-varying vec3 vWorld; varying vec3 vNormal; varying float vId; varying float vBase; varying float vKind; varying vec3 vLocal;
-void main() {
-  vec3 n = normalize(vNormal);
-  vec3 V = normalize(uCameraPos - vWorld);
-  vec3 R = reflect(-V, n);
-  // Céu refletido: nevoeiro no horizonte, céu ambiente em cima; chão escuro em baixo.
-  vec3 sky = mix(uFogColor, uAmbientSky * 1.4, smoothstep(0.0, 0.6, R.y));
-  vec3 env = R.y > 0.0 ? sky : mix(uFogColor * 0.6, uDustTint * 0.12, smoothstep(0.0, -0.25, R.y));
-  env += uLightColor * pow(max(dot(R, uLightDir), 0.0), 400.0) * 3.0;
-  float fres = 0.08 + 0.92 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
-  vec3 col = vec3(0.006, 0.006, 0.008) + env * mix(0.35, 1.0, fres);
-  // Juntas horizontais entre painéis (a cada 2,4 m) e pó na base.
-  float y = vLocal.y, seam = abs(fract(y / 2.4) - 0.5) * 2.4;
-  col *= 1.0 - 0.7 * (1.0 - smoothstep(0.0, 0.015 + fwidth(y), abs(seam - 1.2)));
-  float ground = vWorld.y - vBase;
-  col = mix(col, uDustTint * 0.35 * (0.7 + 0.6 * vnoise(vWorld.xz * 3.0)), (1.0 - smoothstep(0.0, 0.9 + 0.6 * vnoise(vWorld.xz * 0.7), ground)) * 0.85);
-  // Fios de luz nas arestas (diagonais da pirâmide / arestas da lâmina): vLocal.x e .z são distâncias à aresta.
-  float d = min(abs(vLocal.x), abs(vLocal.z));
-  float line = 1.0 - smoothstep(0.0, 0.025 + fwidth(d) * 1.5, d);
-  float halo = exp(-d / 0.18);
-  float lit = (abs(vId - uLit.x) < 0.5 ? uLit.y : 0.0) + (abs(vId - uLit.z) < 0.5 ? uLit.w * 0.6 : 0.0);
-  float touch = gazeTouch(vWorld) * familyPresent(FAM_MONOLITOS) * respond(FAM_MONOLITOS, PR_LIGHT);
-  float energy = 0.12 + 0.1 * sin(uRealTime * 0.5 + vId) + 0.35 * uBeat + 2.4 * lit + 1.2 * touch;
-  col += uVeinColor * (line * 1.4 + halo * 0.12) * energy * step(0.3, ground);
   gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -243,33 +203,19 @@ function boulder(rx, ry, rz, kind, rnd, detail = 2) {
   displace(g, new THREE.Vector3(), 1.1 / Math.max(rx, rz), Math.max(rx, ry, rz) * 0.35, rnd() * 50);
   return tag(g, kind);
 }
-// Polidos (não indexados: faces planas). Pirâmide de base quadrada com as arestas nos eixos locais x/z
-// (vLocal.x ou .z ≈ 0 numa aresta); lâmina: prisma triangular alto e fino, com arestas nos vértices.
-function pyramid(S, H) {
-  const g = new THREE.ConeGeometry(S * Math.SQRT1_2, H, 4, 1, false).toNonIndexed();
-  g.deleteAttribute('uv'); g.translate(0, H / 2 - 0.3, 0); g.computeVertexNormals();
-  return tag(g, 0);
-}
-function blade(W, H) {
-  const g = new THREE.CylinderGeometry(W * 0.15, W, H, 3, 1, false).toNonIndexed();
-  g.deleteAttribute('uv'); g.rotateY(Math.PI / 6); g.translate(0, H / 2 - 0.3, 0); g.computeVertexNormals();
-  return tag(g, 0);
-}
-
 // --- Campo -----------------------------------------------------------------------------------------------
 // Pesos dos tipos por fase e densidade (formações por 100 m de caminho).
 const MIX = {
-  monolitos: { dens: 30, w: { hoodoo: 3, tree: 1.5, concretion: 2, discs: 2, basalt: 3, wave: 2, pyramid: 0.4, blade: 0.4 } },
-  ondas:     { dens: 16, w: { wave: 5, basalt: 3, discs: 1, blade: 0.5 } },
-  quebra:    { dens: 9,  w: { basalt: 4, discs: 1, pyramid: 0.4 } },
-  fogo:      { dens: 20, w: { hoodoo: 3, tree: 3, arch: 1.5, concretion: 1, basalt: 1 } },
-  arcos:     { dens: 24, w: { arch: 3, hoodoo: 2, tree: 1, wave: 1, basalt: 1, pyramid: 0.4, blade: 0.4 } },
+  monolitos: { dens: 3.5, w: { hoodoo: 3, tree: 2, wave: 1.5, basalt: 1 } },
+  ondas:     { dens: 2,   w: { wave: 3, basalt: 1 } },
+  quebra:    { dens: 1,   w: { basalt: 1 } },
+  fogo:      { dens: 3,   w: { hoodoo: 2, tree: 2, arch: 1.5 } },
+  arcos:     { dens: 3.5, w: { arch: 3, hoodoo: 1.5, tree: 1 } },
 };
 // Monumentais: [fase, fração da fase, x, tipo, tamanho].
 const MONUMENTS = [
-  ['monolitos', 0.3, -48, 'hoodoo', 34], ['monolitos', 0.75, 85, 'pyramid', 46],
-  ['ondas', 0.5, -110, 'pyramid', 64], ['fogo', 0.4, 42, 'tree', 30],
-  ['arcos', 0.3, -70, 'arch', 34], ['arcos', 0.8, 60, 'blade', 52],
+  ['monolitos', 0.35, -150, 'hoodoo', 130], ['ondas', 0.5, 190, 'wave', 150],
+  ['fogo', 0.4, 170, 'tree', 110], ['arcos', 0.4, -200, 'arch', 110],
 ];
 
 export class MonolithField {
@@ -280,7 +226,7 @@ export class MonolithField {
     let seed = 90210;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const at = (t) => -timeline.travelled(t);
-    const CLEAR = 3.2;                          // metade da largura livre do caminho (m)
+    const CLEAR = 38;                           // nada a menos de 38 m do caminho: vê-se a forma, não a textura
     const placed = [];
     const free = (x, z, r) => {
       if (Math.abs(x) - r < CLEAR) return false;
@@ -292,38 +238,36 @@ export class MonolithField {
     };
     const stones = [];
     const CHUNK = 80;
-    const chunks = new Map(), monuments = { rock: [], mirror: [] };
-    const add = (geo, { x, z, yaw = rnd() * Math.PI * 2, sink = 0.2, tiltX = 0, tiltZ = 0, big = false, mirror = false, monument = false }) => {
+    const chunks = new Map(), monuments = [];
+    const add = (geo, { x, z, yaw = rnd() * Math.PI * 2, sink = 0.2, tiltX = 0, tiltZ = 0, big = false, monument = false }) => {
       const id = stones.length;
       geo.rotateX(tiltX); geo.rotateZ(tiltZ); geo.rotateY(yaw);
       geo.computeBoundingBox();
-      const bb = geo.boundingBox, r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.35;
+      const bb = geo.boundingBox, r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.3;
       let ground = Infinity;
-      for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) ground = Math.min(ground, duneHeight(x + dx, z + dz));
+      for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) ground = Math.min(ground, duneHeight(x + dx, z + dz));
       geo.translate(x, ground - Math.max(bb.min.y, -0.4) - sink, z);
       const n = geo.attributes.position.count;
       geo.setAttribute('aId', new THREE.BufferAttribute(new Float32Array(n).fill(id), 1));
       geo.setAttribute('aBase', new THREE.BufferAttribute(new Float32Array(n).fill(ground), 1));
-      if (!mirror) geo.computeVertexNormals();
+      geo.computeVertexNormals();
       geo.computeBoundingBox();
       const c = new THREE.Vector3(); geo.boundingBox.getCenter(c);
-      stones.push({ id, centre: c, big, mirror });
-      if (monument) { (mirror ? monuments.mirror : monuments.rock).push(geo); return; }
+      stones.push({ id, centre: c, big });
+      if (monument) { monuments.push(geo); return; }
       const key = Math.floor(z / CHUNK);
-      if (!chunks.has(key)) chunks.set(key, { rock: [], mirror: [] });
-      chunks.get(key)[mirror ? 'mirror' : 'rock'].push(geo);
+      if (!chunks.has(key)) chunks.set(key, []);
+      chunks.get(key).push(geo);
     };
     // Constrói uma formação do tipo dado, centrada em (x, z).
     const make = (type, x, z, size, far, monument = false) => {
-      const detail = monument ? 2 : far ? 0.6 : 1;
+      const detail = monument ? 2 : 1.5;
       const o = { x, z, monument, big: size > 7 };
       switch (type) {
-        case 'hoodoo': add(hoodoo(size, rnd, detail), { ...o, sink: 0 }); break;
-        case 'tree': add(hoodoo(size, rnd, detail, true), { ...o, sink: 0 }); break;
+        case 'hoodoo': add(hoodoo(size, rnd, detail), { ...o, sink: size * 0.04 }); break;
+        case 'tree': add(hoodoo(size, rnd, detail, true), { ...o, sink: size * 0.04 }); break;
         case 'arch': add(arch(size * 1.6, size, rnd, detail), { ...o, sink: 0.1 }); break;
         case 'concretion': add(concretion(size * 0.3, rnd), { ...o, sink: 0.05 }); break;
-        case 'pyramid': add(pyramid(size * 1.25, size), { ...o, yaw: rnd() * Math.PI * 0.5, sink: 0, mirror: true }); break;
-        case 'blade': add(blade(size * 0.16, size), { ...o, sink: 0, mirror: true }); break;
         case 'wave': add(boulder(size * 1.1, size * 0.38, size * 0.6, K.WAVE, rnd, 3), { ...o, sink: size * 0.12 }); break;
         case 'discs': {
           const k = 3 + Math.floor(rnd() * 5);
@@ -344,7 +288,7 @@ export class MonolithField {
       }
     };
     const footprint = { hoodoo: 0.4, tree: 0.4, arch: 1.0, concretion: 0.6, pyramid: 0.9, blade: 0.2, wave: 1.2, discs: 0.9, basalt: 0.95 };
-    const sizes = { hoodoo: [4, 15], tree: [4, 12], arch: [5, 12], concretion: [3, 8], pyramid: [4, 9], blade: [6, 14], wave: [4, 10], discs: [3, 6], basalt: [3, 7] };
+    const sizes = { hoodoo: [40, 80], tree: [35, 65], arch: [35, 60], wave: [45, 90], basalt: [20, 35] };
     for (const ph of timeline.phases) {
       const cfg = MIX[ph.id];
       if (!cfg) continue;
@@ -353,62 +297,39 @@ export class MonolithField {
       const entries = Object.entries(cfg.w), total = entries.reduce((s, [, w]) => s + w, 0);
       for (const [p, frac, x, type, size] of MONUMENTS) if (p === ph.id) {
         const z = z0 - frac * len;
-        placed.push({ x, z, r: size * footprint[type] });
+        placed.push({ x, z, r: size * footprint[type] });  // os monumentais já estão bem longe
         make(type, x, z, size, false, true);
       }
       let made = 0;
       for (let tries = 0; made < want && tries < want * 30; ++tries) {
         let pick = rnd() * total, type = entries[0][0];
         for (const [k, w] of entries) { if ((pick -= w) < 0) { type = k; break; } }
-        const side = rnd() < 0.5 ? -1 : 1;
-        const x = side * (CLEAR + 1.5 + Math.pow(rnd(), 2.0) * 75);
-        const z = z1 + rnd() * len;
-        const far = Math.abs(x) > 35;
         const [s0, s1] = sizes[type];
-        const size = s0 + (s1 - s0) * Math.pow(rnd(), far ? 0.7 : 1.4);
+        const size = s0 + (s1 - s0) * rnd();
         const r = size * footprint[type] + 0.5;
+        const side = rnd() < 0.5 ? -1 : 1;
+        const x = side * (CLEAR + r + Math.pow(rnd(), 1.3) * 140);
+        const z = z1 + rnd() * len;
+        const far = true;
         if (!free(x, z, r)) continue;
         placed.push({ x, z, r });
         make(type, x, z, size, far);
         ++made;
       }
     }
-    this.uniforms = { ...shared, uVeinColor: { value: new THREE.Color('#FF9A48') }, uLit: { value: new THREE.Vector4(-1, 0, -1, 0) }, uBeat: { value: 0 } };
-    const rockMat = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: ROCK_FRAG });
-    const mirrorMat = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: MIRROR_FRAG });
-    const mesh = (parts, mat) => { const m = new THREE.Mesh(mergeGeometries(parts), mat); m.frustumCulled = false; this.group.add(m); return m; };
-    this.chunks = [];
-    for (const [key, c] of chunks) {
-      const meshes = [];
-      if (c.rock.length) meshes.push(mesh(c.rock, rockMat));
-      if (c.mirror.length) meshes.push(mesh(c.mirror, mirrorMat));
-      this.chunks.push({ meshes, zMin: key * CHUNK, zMax: (key + 1) * CHUNK });
-    }
-    if (monuments.rock.length) mesh(monuments.rock, rockMat);
-    if (monuments.mirror.length) mesh(monuments.mirror, mirrorMat);
+    this.uniforms = { ...shared };
+    const material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: ROCK_FRAG });
+    const mesh = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts), material); m.frustumCulled = false; this.group.add(m); return m; };
+    this.chunks = [...chunks].map(([key, parts]) => ({ mesh: mesh(parts), zMin: key * CHUNK, zMax: (key + 1) * CHUNK }));
+    if (monuments.length) mesh(monuments);
     this.stones = stones;
-    this.mirrors = stones.filter((s) => s.mirror);
-    this.attentionStones = stones.filter((s) => s.big && Math.abs(s.centre.x) < 25).slice(0, 60);
+    this.attentionStones = stones.filter((s) => s.big && Math.abs(s.centre.x) < 120).slice(0, 40);
     this.cameraZ = 0;
     this.tStart = this.phase.start - 6;
   }
-  onBeat(beat, t) {
-    if (!beat.visual || t < this.phase.start) return;
-    this.uniforms.uBeat.value = 1;
-    // Acende com força uma estrutura polida à frente (5 a 160 m), diferente da última.
-    const u = this.uniforms.uLit.value;
-    const ahead = this.mirrors.filter((s) => s.centre.z < this.cameraZ - 5 && s.centre.z > this.cameraZ - 160 && s.id !== u.x);
-    if (!ahead.length) return;
-    const s = ahead[Math.floor(Math.random() * ahead.length)];
-    u.z = u.x; u.w = u.y; u.x = s.id; u.y = 1;
-  }
-  update({ t, dt, cameraZ, params }) {
-    if (params?.sparkColor) this.uniforms.uVeinColor.value.setRGB(...params.sparkColor);
-    this.cameraZ = cameraZ;
+  onBeat() {}
+  update({ t, cameraZ }) {
     this.group.visible = t > this.tStart;
-    for (const c of this.chunks) { const v = c.zMax > cameraZ - 260 && c.zMin < cameraZ + 60; for (const m of c.meshes) m.visible = v; }
-    const u = this.uniforms.uLit.value, k = Math.exp(-dt * 1.6);
-    u.y *= k; u.w *= k;
-    this.uniforms.uBeat.value *= Math.exp(-dt * 3);
+    for (const c of this.chunks) c.mesh.visible = c.zMax > cameraZ - 700 && c.zMin < cameraZ + 300;
   }
 }

@@ -33,7 +33,7 @@ Nada é liso nem espelhado. A areia tem ondulações que se interrompem e mudam 
 
 ## Pilares e cristais
 
-De 1:45 ao fim há um campo de formações naturais (cogumelos e árvores de pedra com estratos, arcos, concreções, discos, basalto negro, dorsos de arenito em ondas) e, pontualmente, estruturas polidas de espelho escuro (pirâmides e lâminas) cujas arestas acendem com as batidas. Seis são monumentais (lista MONUMENTS em scenes/monolitos.js). Nenhuma se sobrepõe a outra e há sempre 6,4 m livres à volta do caminho; só se desenham os troços até 260 m à frente. A travessia do portal é um véu de névoa quente que se dissipa em 12 s, e os astros das fases noturnas aparecem velados (`veil` no astro). No chão, em vez de arbustos, há pedras maiores e fulguritos (tubos de areia vitrificada por raios) com fissuras de brasa que acendem com os graves; a cor de cada fase é `emberColor` no `timeline.json`.
+De 1:45 ao fim há poucas formações de pedra gigantes (35 a 150 m: cogumelos e árvores de pedra com estratos, arcos, dorsos de arenito em ondas, montes de basalto negro), sempre a mais de 38 m do caminho, para se ler a forma contra o céu e não a textura. Quatro são monumentais (lista MONUMENTS em scenes/monolitos.js). A travessia do portal é um véu de névoa quente que se dissipa em 12 s, e os astros das fases noturnas aparecem velados (`veil` no astro). No chão, em vez de arbustos, há pedras maiores e fulguritos (tubos de areia vitrificada por raios) com fissuras de brasa que acendem com os graves; a cor de cada fase é `emberColor` no `timeline.json`.
 
 ## Centelhas e astros
 
