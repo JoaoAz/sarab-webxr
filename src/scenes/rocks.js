@@ -22,14 +22,11 @@ ${FOG}
 ${LIGHTING}
 uniform sampler2D uMap; uniform float uHasMap; uniform vec3 uDustTint; uniform vec3 uWarm;
 varying vec3 vWorld; varying vec3 vNormal; varying vec2 vUv; varying float vBase; varying float vSize;
-float fogAmount(vec3 worldPos) {
-  vec3 ray = worldPos - uCameraPos; float dist = length(ray); vec3 dir = ray / max(dist, 1e-4);
-  float k = uFogFalloff;
-  float integral = abs(dir.y) > 1e-3 ? (1.0 - exp(-k * dir.y * dist)) / (k * dir.y) : dist;
-  return 1.0 - exp(-uFogDensity * exp(-k * max(uCameraPos.y, -50.0)) * integral);
-}
 void main() {
   // As digitalizações abertas (falésias) veem-se dos dois lados: por dentro, a normal vira-se para quem olha.
+  float amount = fogAmount(vWorld);
+  float far = 1.0 - smoothstep(0.62, 0.93, amount);
+  if (far < 0.004) discard;
   vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 V = normalize(uCameraPos - vWorld);
   vec3 tex = uHasMap > 0.5 ? texture2D(uMap, vUv).rgb : vec3(0.35, 0.3, 0.26);
@@ -51,9 +48,6 @@ void main() {
   // O nevoeiro nunca apaga a pedra toda: fica ~15% do relevo para não ler como um recorte plano.
   // Muito ao longe a pedra dissolve-se no ar em vez de ficar um recorte liso da cor do nevoeiro.
   // O nevoeiro da pedra não leva o clarão do astro (senão a pedra ao longe fica mais clara do que o céu atrás).
-  float amount = fogAmount(vWorld);
-  float far = 1.0 - smoothstep(0.62, 0.93, amount);
-  if (far < 0.004) discard;
   vec3 fogged = mix(col, uFogColor, clamp(amount, 0.0, 1.0));
   gl_FragColor = vec4(mix(fogged, col, 0.15), far);
   #include <tonemapping_fragment>
@@ -108,6 +102,9 @@ export async function loadScanRocks(base = 'models/rocks/') {
   return rocks.length ? rocks : null;
 }
 
+// Alcance: para lá de ~700 m até o nevoeiro mais ralo da peça já as dissolveu por completo.
+const AHEAD = 700, BEHIND = 300;
+
 export class ScanRocks {
   // placements: [{ x, z, size, monument }]; size = maior dimensão em metros.
   constructor(shared, rocks, placements) {
@@ -146,15 +143,16 @@ export class ScanRocks {
       this.group.add(mesh);
       this.items.push({ mesh, list: byRock[k] });
     });
-    this.zero = new THREE.Matrix4().makeScale(0, 0, 0);
     this.lastZ = Infinity;
   }
-  // Só as que estão entre 700 m à frente e 300 m atrás (as outras ficam com escala 0).
+  // Só se desenham as que estão ao alcance do nevoeiro (as outras nem vão para a placa gráfica).
   update(cameraZ) {
     if (Math.abs(cameraZ - this.lastZ) < 20) return;
     this.lastZ = cameraZ;
     for (const { mesh, list } of this.items) {
-      list.forEach((it, i) => mesh.setMatrixAt(i, it.z > cameraZ - 700 && it.z < cameraZ + 300 ? it.m : this.zero));
+      let n = 0;
+      for (const it of list) if (it.z > cameraZ - AHEAD && it.z < cameraZ + BEHIND) mesh.setMatrixAt(n++, it.m);
+      mesh.count = n; mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
   }

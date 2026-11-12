@@ -20,6 +20,7 @@ export function makeShared() {
     uDustTint: { value: new THREE.Color(0.5, 0.45, 0.4) },      // cor da areia da fase (pó acumulado na pedra)
     uWind: { value: new THREE.Vector3() },     // deslocamento acumulado do vento (m): direção e velocidade seguem a música
     uFlow: { value: new THREE.Vector4(1, 0, 1, 0) },   // x: densidade (×), y: agitação (0..1), z: subida acumulada (m), w: livre
+    uNoise: { value: noiseTexture() },         // rede de valores ao acaso para o ruído barato (TNOISE)
     uBeat: { value: 0 },                       // pulso visual (0..1, < 3 Hz)
     uBass: { value: 0 },                       // nível atual dos graves (0..1)
     u_point: { value: [new THREE.Vector4(), new THREE.Vector4()] },
@@ -27,6 +28,28 @@ export function makeShared() {
     u_trail: { value: Array.from({ length: 13 }, () => new THREE.Vector4()) },
   };
 }
+
+// Rede 256×256 de valores ao acaso (semente fixa). Com filtro linear e a coordenada já suavizada, uma só
+// leitura dá o mesmo ruído de valor do vnoise, que custa quatro hashes.
+function noiseTexture() {
+  const n = 256, data = new Uint8Array(n * n);
+  let s = 20261112;
+  for (let i = 0; i < data.length; ++i) { s = (s * 16807) % 2147483647; data[i] = s & 255; }
+  const t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  t.needsUpdate = true;
+  return t;
+}
+
+// Ruído por textura, só para fragmentos e só para cor e máscaras (a interpolação da placa tem 8 bits: chega
+// para cor, não chega para relevo, que continua a usar o vnoise exato).
+export const TNOISE = /* glsl */ `
+uniform sampler2D uNoise;
+float tnoise(vec2 p) { vec2 i = floor(p), f = fract(p); return texture2D(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0).r; }
+float tfbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; ++i) { s += a * tnoise(p); p = p * 2.03 + vec2(17.1, 9.3); a *= 0.5; } return s; }
+float tfbm3n(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 3; ++i) { s += a * tnoise(p); p = p * 2.03 + vec2(17.1, 9.3); a *= 0.5; } return s * 1.0714; }
+float tfbm2n(vec2 p) { return (0.5 * tnoise(p) + 0.25 * tnoise(p * 2.03 + vec2(17.1, 9.3))) * 1.25; }
+`;
 
 export const NOISE = /* glsl */ `
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -37,6 +60,9 @@ float vnoise(vec2 p) {
   return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; ++i) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.3); a *= 0.5; } return s; }
+// Versões curtas (2 e 3 oitavas, com a mesma amplitude da fbm) para máscaras largas onde as oitavas finas não se veem.
+float fbm2n(vec2 p) { return (0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + vec2(17.1, 9.3))) * 1.25; }
+float fbm3n(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 3; ++i) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.3); a *= 0.5; } return s * 1.0714; }
 float fbm3(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 3; ++i) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.3); a *= 0.5; } return s; }
 // Voronoi: distância à aresta mais próxima (para fendas e veios naturais).
 float voronoiEdge(vec2 p) {
@@ -75,12 +101,16 @@ float duneHeight(vec2 xz) {
 export const FOG = /* glsl */ `
 uniform vec3 uCameraPos; uniform vec3 uFogColor; uniform float uFogDensity; uniform float uFogFalloff;
 uniform vec3 uLightDir; uniform vec3 uLightColor;
-vec3 applyFog(vec3 col, vec3 worldPos) {
+float fogAmount(vec3 worldPos) {
   vec3 ray = worldPos - uCameraPos; float dist = length(ray); vec3 dir = ray / max(dist, 1e-4);
   float k = uFogFalloff;
   float h0 = max(uCameraPos.y, -50.0);
   float integral = abs(dir.y) > 1e-3 ? (1.0 - exp(-k * dir.y * dist)) / (k * dir.y) : dist;
-  float amount = 1.0 - exp(-uFogDensity * exp(-k * h0) * integral);
+  return 1.0 - exp(-uFogDensity * exp(-k * h0) * integral);
+}
+vec3 applyFog(vec3 col, vec3 worldPos) {
+  vec3 dir = normalize(worldPos - uCameraPos);
+  float amount = fogAmount(worldPos);
   float sun = pow(max(dot(dir, uLightDir), 0.0), 8.0);
   vec3 fogCol = uFogColor + uLightColor * sun * 0.25;
   return mix(col, fogCol, clamp(amount, 0.0, 1.0));

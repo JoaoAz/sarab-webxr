@@ -145,7 +145,7 @@ export class Sky {
     this.uniforms = { ...skyUniforms(), u_point: shared.u_point, u_respond: shared.u_respond, u_trail: shared.u_trail };
     this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, depthWrite: false, depthTest: true, side: THREE.BackSide });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), this.material);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = -100;
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 100;   // depois do chão e das pedras opacas: só se pintam os pixels de céu que se veem
     // A cúpula segue a câmara (fica sempre no infinito).
     this.mesh.onBeforeRender = (_r, _s, camera) => { camera.getWorldPosition(this.mesh.position); this.mesh.updateMatrixWorld(); };
   }

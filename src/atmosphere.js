@@ -2,7 +2,7 @@
 // nunca PointsMaterial, pela lição ANGLE do cubo-webxr). A poeira também faz as rajadas de areia que se
 // levantam onde se olha (famílias areia e monólitos, propriedade levitate) e a areia que cai na Quebra.
 import * as THREE from 'three';
-import { NOISE, DUNES, FOG, GAZE, LIGHTING, FAMILY_DEFINES } from './shaderlib.js';
+import { NOISE, TNOISE, DUNES, FOG, GAZE, LIGHTING, FAMILY_DEFINES } from './shaderlib.js';
 
 const MIST_VERT = /* glsl */ `
 ${NOISE}
@@ -17,6 +17,7 @@ void main() {
 }`;
 const MIST_FRAG = /* glsl */ `
 ${NOISE}
+${TNOISE}
 ${FAMILY_DEFINES}
 ${FOG}
 ${GAZE}
@@ -24,11 +25,14 @@ ${LIGHTING}
 uniform vec3 uMistColor; uniform float uOpacity; uniform float uRealTime; uniform float uLayerSeed;
 varying vec3 vWorld;
 void main() {
-  vec2 wind = vec2(0.9, 0.25) * uRealTime;
-  float d = fbm(vWorld.xz * 0.045 + wind * 0.05 + uLayerSeed) * 1.2 + 0.4 * fbm(vWorld.xz * 0.13 - wind * 0.09);
-  d = smoothstep(0.45, 1.05, d);
   float dist = length(vWorld - uCameraPos);
   float fade = smoothstep(1.5, 9.0, dist) * (1.0 - smoothstep(90.0, 160.0, dist));
+  // Onde a bruma não se vê (muito perto, muito longe, ou já tudo nevoeiro) não se calcula.
+  if (uOpacity * fade < 0.004 || fogAmount(vWorld) > 0.99) discard;
+  vec2 wind = vec2(0.9, 0.25) * uRealTime;
+  float d = tfbm(vWorld.xz * 0.045 + wind * 0.05 + uLayerSeed) * 1.2 + 0.4 * tfbm3n(vWorld.xz * 0.13 - wind * 0.09);
+  d = smoothstep(0.45, 1.05, d);
+  if (d < 0.004) discard;
   // A bruma abre-se na direção do olhar (part) e acende ligeiramente (light, widen).
   float touch = gazeTouch(vWorld) * familyPresent(FAM_BRUMA);
   float part = respond(FAM_BRUMA, PR_PART) * touch;
@@ -101,7 +105,9 @@ export class Atmosphere {
         uniforms: { ...shared, uLayer: { value: layer }, uLayerSeed: { value: i * 13.7 }, uMistColor: { value: new THREE.Color() }, uOpacity: { value: 0.3 } },
         vertexShader: MIST_VERT, fragmentShader: MIST_FRAG, transparent: true, depthWrite: false,
       });
-      const g = new THREE.PlaneGeometry(320, 320, 48, 48); g.rotateX(-Math.PI / 2);
+      // Malha de 4 m, alinhada com a do chão (e com o passo de 4 m com que segue a câmara): assim a bruma
+      // rasteira não entra e sai do chão aos quadrados.
+      const g = new THREE.PlaneGeometry(320, 320, 80, 80); g.rotateX(-Math.PI / 2);
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 10 + i;
       this.group.add(mesh);
       return mesh;

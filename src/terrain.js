@@ -5,13 +5,13 @@
 // Também aqui: pedras soltas e arbustos secos, espalhados em células à volta da câmara (instanciados).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NOISE, DUNES, FOG, GAZE, LIGHTING, FAMILY_DEFINES, BUMP, ROCK } from './shaderlib.js';
+import { NOISE, TNOISE, DUNES, FOG, GAZE, LIGHTING, FAMILY_DEFINES, BUMP, ROCK } from './shaderlib.js';
 
 // Níveis: tamanho do ladrilho (m), segmentos por lado, raio até onde se usa (m).
 const LEVELS = [
   { size: 16, segments: 24, radius: 22 },     // 0,67 m entre vértices
   { size: 32, segments: 8, radius: 150 },     // 4 m
-  { size: 64, segments: 4, radius: 1000 },    // 16 m (ao longe a bruma esconde o detalhe)
+  { size: 64, segments: 4, radius: 800 },    // 16 m (ao longe a bruma esconde o detalhe)
 ];
 
 function tileGeometry(size, segments) {
@@ -48,8 +48,10 @@ varying vec3 vWorld; varying vec3 vNormal;
 void main() {
   vec2 xz = aOffset + position.xz;
   float h = duneHeight(xz);
-  float hx = duneHeight(xz + vec2(uCell, 0.0)), hz = duneHeight(xz + vec2(0.0, uCell));
-  vNormal = normalize(vec3(h - hx, uCell, h - hz));
+  // O mesmo passo nos níveis de perto, para a luz não mudar na junta entre eles.
+  float e = max(uCell, 4.0);
+  float hx = duneHeight(xz + vec2(e, 0.0)), hz = duneHeight(xz + vec2(0.0, e));
+  vNormal = normalize(vec3(h - hx, e, h - hz));
   if (position.y < -0.5) h -= 3.0;
   vWorld = vec3(xz.x, h, xz.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
@@ -57,6 +59,7 @@ void main() {
 
 const TERRAIN_FRAG = /* glsl */ `
 ${NOISE}
+${TNOISE}
 ${FAMILY_DEFINES}
 ${FOG}
 ${GAZE}
@@ -66,46 +69,62 @@ uniform vec3 uSandColor; uniform float uRipple; uniform float uGlint; uniform fl
 uniform sampler2D uSandMap; uniform sampler2D uSandNormal; uniform float uHasSandMap; uniform float uSandMapScale;
 varying vec3 vWorld; varying vec3 vNormal;
 void main() {
+  // Onde o nevoeiro já tapa tudo (longe), não vale a pena calcular a areia.
+  if (fogAmount(vWorld) > 0.992) {
+    gl_FragColor = vec4(applyFog(vec3(0.0), vWorld), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    return;
+  }
   vec3 n = normalize(vNormal);
   vec2 xz = vWorld.xz;
   vec3 V = normalize(uCameraPos - vWorld);
   float dist = length(uCameraPos - vWorld);
   float f1 = detailFade(xz, 9.0), f2 = detailFade(xz, 30.0), f3 = detailFade(xz, 90.0), f4 = detailFade(xz, 260.0);
-  // Ondulações do vento, irregulares: quebram-se em manchas, mudam de direção, cristas assimétricas.
-  vec2 rdir = normalize(vec2(0.82, 0.57) + (vec2(fbm(xz * 0.03), fbm(xz * 0.03 + 5.0)) - 0.5) * 0.9);
-  float warp = fbm(xz * 0.9) * 9.0 + fbm(xz * 0.11) * 24.0;
-  float phase = dot(xz, rdir) * 48.0 + warp;
-  float saw = fract(phase / 6.2831853);
-  float ripple = saw < 0.72 ? saw / 0.72 : (1.0 - saw) / 0.28;          // encosta longa, face curta
-  float patchy = smoothstep(0.3, 0.65, fbm(xz * 0.35 + 2.0));            // zonas lisas, zonas com ondas
-  // Cristas que se interrompem, se bifurcam e morrem (nunca uma grelha contínua).
-  float breakup = smoothstep(0.3, 0.7, vnoise(xz * 1.6 + 31.0)) * (0.55 + 0.45 * vnoise(xz * 5.0));
-  float phase2 = dot(xz, rdir) * 3.1 + warp * 0.25;
-  float macroRip = smoothstep(0.55, 0.8, fbm(xz * 0.05 + 17.0));            // só em algumas encostas
   // Sulcos que se abrem onde se olha (família areia, propriedade part).
   float touch = gazeTouch(vWorld) * familyPresent(FAM_AREIA);
   float part = respond(FAM_AREIA, PR_PART) * touch;
+  // Cada camada de detalhe só se calcula onde cabe no pixel (f1..f4) ou à distância a que se vê.
+  bool fine = f1 > 0.002 || part > 0.0, macro = dist < 60.0;
+  float ripple = 0.0, patchy = 0.0, breakup = 0.0, macroH = 0.0;
+  if (fine || macro) {
+    // Ondulações do vento, irregulares: quebram-se em manchas, mudam de direção, cristas assimétricas.
+    vec2 rdir = normalize(vec2(0.82, 0.57) + (vec2(fbm2n(xz * 0.03), fbm2n(xz * 0.03 + 5.0)) - 0.5) * 0.9);
+    float warp = fbm(xz * 0.9) * 9.0 + fbm2n(xz * 0.11) * 24.0;
+    if (fine) {
+      float saw = fract((dot(xz, rdir) * 48.0 + warp) / 6.2831853);
+      ripple = saw < 0.72 ? saw / 0.72 : (1.0 - saw) / 0.28;                // encosta longa, face curta
+      patchy = smoothstep(0.3, 0.65, tfbm3n(xz * 0.35 + 2.0));               // zonas lisas, zonas com ondas
+      // Cristas que se interrompem, se bifurcam e morrem (nunca uma grelha contínua).
+      breakup = smoothstep(0.3, 0.7, vnoise(xz * 1.6 + 31.0)) * (0.55 + 0.45 * vnoise(xz * 5.0));
+    }
+    if (macro) {
+      float macroRip = smoothstep(0.55, 0.8, tfbm2n(xz * 0.05 + 17.0));      // só em algumas encostas
+      macroH = 0.012 * sin(dot(xz, rdir) * 3.1 + warp * 0.25) * macroRip * (1.0 - smoothstep(25.0, 60.0, dist)) * uRipple;
+    }
+  }
   // Cascalho: pedrinhas de 1–3 cm espalhadas em manchas.
-  vec2 gc = xz * 14.0; vec2 gcell = floor(gc);
-  float gravelZone = smoothstep(0.45, 0.75, fbm(xz * 0.12 + 13.0));
-  float gr = hash12(gcell + 4.0);
-  float pebble = (1.0 - smoothstep(0.1, 0.32, length(fract(gc) - hash22(gcell)))) * step(1.0 - 0.35 * gravelZone - 0.04, gr) * f2;
+  float pebble = 0.0, gr = 0.0;
+  if (f2 > 0.002) {
+    vec2 gc = xz * 14.0; vec2 gcell = floor(gc);
+    float gravelZone = smoothstep(0.45, 0.75, tfbm2n(xz * 0.12 + 13.0));
+    gr = hash12(gcell + 4.0);
+    pebble = (1.0 - smoothstep(0.1, 0.32, length(fract(gc) - hash22(gcell)))) * step(1.0 - 0.35 * gravelZone - 0.04, gr) * f2;
+  }
   // Altura do relevo fino (m): ondulações, torrões, grão, pedrinhas.
-  float h = 0.0065 * ripple * patchy * breakup * uRipple * f1 * (1.0 + 2.5 * part)
-          + 0.012 * sin(phase2) * macroRip * (1.0 - smoothstep(25.0, 60.0, dist)) * uRipple
-          + 0.02 * fbm(xz * 2.2)
-          + 0.006 * fbm(xz * 7.0 + 9.0) * f1                                    // torrões, areia pisada pelo vento
-          + 0.004 * (vnoise(xz * 30.0) - 0.5) * f2
-          + 0.0015 * (vnoise(xz * 90.0) - 0.5) * f3
-          + 0.008 * pebble;
+  float h = 0.0065 * ripple * patchy * breakup * uRipple * f1 * (1.0 + 2.5 * part) + macroH + 0.02 * fbm(xz * 2.2) + 0.008 * pebble;
+  if (f1 > 0.002) h += 0.006 * fbm(xz * 7.0 + 9.0) * f1;                    // torrões, areia pisada pelo vento
+  if (f2 > 0.002) h += 0.004 * (vnoise(xz * 30.0) - 0.5) * f2;
+  if (f3 > 0.002) h += 0.0015 * (vnoise(xz * 90.0) - 0.5) * f3;
   vec3 nn = bumpNormal(vWorld, n, h, 1.0);
   // Cor: manchas grandes, variação de grão (sal e pimenta), cascalho mais escuro, vales das ondas mais escuros.
-  float speck = (hash12(floor(xz * 220.0)) - 0.5) * f4 + (hash12(floor(xz * 70.0) + 3.0) - 0.5) * 0.7 * f3;
-  vec3 albedo = uSandColor * (0.72 + 0.5 * fbm(xz * 0.21)) * (0.9 + 0.2 * fbm(xz * 1.7 + 4.0));
+  float speck = 0.0;
+  if (f3 > 0.002) speck = (hash12(floor(xz * 220.0)) - 0.5) * f4 + (hash12(floor(xz * 70.0) + 3.0) - 0.5) * 0.7 * f3;
+  vec3 albedo = uSandColor * (0.72 + 0.5 * tfbm(xz * 0.21)) * (0.9 + 0.2 * tfbm3n(xz * 1.7 + 4.0));
   albedo *= 1.0 + 0.28 * speck;
   albedo *= mix(1.0, 0.9 + 0.1 * ripple, patchy * breakup * f1 * uRipple);
   albedo = mix(albedo, uSandColor * vec3(0.55, 0.5, 0.46) * (0.6 + 0.8 * gr), pebble);
-  albedo = mix(albedo, albedo * vec3(0.92, 0.9, 0.95), smoothstep(0.55, 0.8, fbm(xz * 0.06 + 21.0)));   // zonas mais frias
+  albedo = mix(albedo, albedo * vec3(0.92, 0.9, 0.95), smoothstep(0.55, 0.8, tfbm2n(xz * 0.06 + 21.0)));   // zonas mais frias
   if (uHasSandMap > 0.5) {
     // Textura CC0 (public/textures/sand): duas escalas para não se ver a repetição, tingida pela cor da fase.
     vec2 uvA = xz / uSandMapScale, uvB = xz / (uSandMapScale * 4.7) + 0.37;
@@ -262,6 +281,7 @@ export class Terrain {
       g.setAttribute('aOffset', attr); g.instanceCount = 0;
       const m = new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, uCell: { value: L.size / L.segments } }, vertexShader: TERRAIN_VERT, fragmentShader: TERRAIN_FRAG, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false;
+      mesh.renderOrder = -30 + li;   // de perto para longe: o que fica tapado não chega a ser pintado
       this.group.add(mesh);
       return { ...L, data, attr, mesh, max };
     });
@@ -316,7 +336,13 @@ export class Terrain {
     const top = this.levels[this.levels.length - 1], r = Math.ceil(top.radius / top.size);
     const ti = Math.floor(camera.x / top.size), tj = Math.floor(camera.z / top.size);
     for (let j = tj - r; j <= tj + r; ++j) for (let i = ti - r; i <= ti + r; ++i) emit(this.levels.length - 1, i * top.size, j * top.size);
-    for (const L of this.levels) { L.mesh.geometry.instanceCount = L.count; L.attr.needsUpdate = true; }
+    for (const L of this.levels) {
+      // Dentro de cada nível também de perto para longe.
+      const order = Array.from({ length: L.count }, (_, i) => [L.data[2 * i], L.data[2 * i + 1]])
+        .sort((a, b) => Math.hypot(a[0] + L.size / 2 - camera.x, a[1] + L.size / 2 - camera.z) - Math.hypot(b[0] + L.size / 2 - camera.x, b[1] + L.size / 2 - camera.z));
+      order.forEach((o, i) => { L.data[2 * i] = o[0]; L.data[2 * i + 1] = o[1]; });
+      L.mesh.geometry.instanceCount = L.count; L.attr.needsUpdate = true;
+    }
   }
   triangles() {
     let t = 0;
