@@ -37,7 +37,7 @@ function flatten(p) {
     mistColor: hexLinear(p.mist.color), mistOpacity: p.mist.opacity,
     dustColor: hexLinear(p.dust.color), dustAmount: p.dust.amount,
     exposure: p.exposure ?? 1, astroFade: 1,
-    sparks: p.sparks ?? 0, sparkColor: hexLinear(p.sparkColor || '#FFB868'), emberColor: hexLinear(p.emberColor || '#FF7A30'),
+    sparks: p.sparks ?? 0, sparkColor: hexLinear(p.sparkColor || '#FFB868'),
   };
   for (const k of ASTRO_KINDS) o['astro_' + k] = a.kind === k ? 1 : 0;
   return o;

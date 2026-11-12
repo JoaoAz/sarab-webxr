@@ -88,8 +88,7 @@
       },
       "exposure": 1.0,
       "sparks": 0.35,
-      "sparkColor": "#FFC27A",
-      "emberColor": "#FF8A50"
+      "sparkColor": "#FFC27A"
     },
     {
       "id": "portal",
@@ -152,8 +151,7 @@
         "crossing": 105
       },
       "sparks": 0.55,
-      "sparkColor": "#FFB868",
-      "emberColor": "#FFB070"
+      "sparkColor": "#FFB868"
     },
     {
       "id": "monolitos",
@@ -204,8 +202,7 @@
       },
       "exposure": 0.85,
       "sparks": 0.45,
-      "sparkColor": "#FF9A48",
-      "emberColor": "#FF8A40"
+      "sparkColor": "#FF9A48"
     },
     {
       "id": "ondas",
@@ -263,8 +260,7 @@
       },
       "exposure": 1.0,
       "sparks": 0.3,
-      "sparkColor": "#A8D8FF",
-      "emberColor": "#FF7A40"
+      "sparkColor": "#A8D8FF"
     },
     {
       "id": "quebra",
@@ -322,8 +318,7 @@
       },
       "exposure": 0.5,
       "sparks": 0.7,
-      "sparkColor": "#C8D4FF",
-      "emberColor": "#FF9A60"
+      "sparkColor": "#C8D4FF"
     },
     {
       "id": "fogo",
@@ -375,8 +370,7 @@
       },
       "exposure": 1.0,
       "sparks": 1.0,
-      "sparkColor": "#FF7A30",
-      "emberColor": "#FF5A2A"
+      "sparkColor": "#FF7A30"
     },
     {
       "id": "arcos",
@@ -439,8 +433,7 @@
       },
       "exposure": 1.0,
       "sparks": 0.5,
-      "sparkColor": "#FFB070",
-      "emberColor": "#FF3A3A"
+      "sparkColor": "#FFB070"
     },
     {
       "id": "amanhecer",
@@ -502,8 +495,7 @@
         "end": 420
       },
       "sparks": 0.15,
-      "sparkColor": "#FFC090",
-      "emberColor": "#FFC0A0"
+      "sparkColor": "#FFC090"
     }
   ]
 }

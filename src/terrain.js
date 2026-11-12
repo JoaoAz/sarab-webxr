@@ -205,99 +205,6 @@ function stoneGeometry(detail = 1) {
   g.computeVertexNormals();
   return g;
 }
-// Fulguritos: tubos de areia vitrificada por um raio, retorcidos e ramificados, a sair do chão em ângulo.
-// Superfície encaroçada (ruído radial), algumas pontas partidas.
-function fulguriteGeometry() {
-  const parts = [];
-  let seed = 53;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const branch = (start, dir, len, r, depth) => {
-    const pts = [start.clone()]; let p = start.clone(), d = dir.clone();
-    const steps = 5;
-    for (let i = 0; i < steps; ++i) {
-      d.add(new THREE.Vector3(rnd() - 0.5, (rnd() - 0.3) * 0.5, rnd() - 0.5).multiplyScalar(0.7)).normalize();
-      p = p.clone().addScaledVector(d, len / steps); pts.push(p);
-    }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const tube = new THREE.TubeGeometry(curve, 14, r, 6, false);
-    const pos = tube.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < pos.count; ++i) {
-      v.fromBufferAttribute(pos, i);
-      const t = Math.floor(i / 7) / 14;                     // ao longo do tubo
-      const k = (1 - 0.55 * t) * (0.75 + 0.35 * Math.sin(v.x * 31 + v.y * 17) * Math.cos(v.z * 23 + v.y * 9));
-      const c = curve.getPointAt(Math.min(t, 1));
-      v.sub(c).multiplyScalar(k).add(c); pos.setXYZ(i, v.x, v.y, v.z);
-    }
-    tube.deleteAttribute('uv');
-    parts.push(tube.toNonIndexed());
-    if (depth > 0) for (let j = 0; j < 2; ++j) {
-      const at = curve.getPointAt(0.35 + rnd() * 0.45);
-      const nd = d.clone().add(new THREE.Vector3(rnd() - 0.5, 0.2 + rnd() * 0.4, rnd() - 0.5)).normalize();
-      branch(at, nd, len * (0.35 + rnd() * 0.3), r * 0.6, depth - 1);
-    }
-  };
-  for (let i = 0; i < 3; ++i) {
-    const yaw = rnd() * Math.PI * 2, up = 0.5 + rnd() * 0.45;
-    const dir = new THREE.Vector3(Math.cos(yaw) * (1 - up), up, Math.sin(yaw) * (1 - up)).normalize();
-    branch(new THREE.Vector3((rnd() - 0.5) * 0.25, -0.15, (rnd() - 0.5) * 0.25), dir, i === 0 ? 1.1 : 0.5 + rnd() * 0.4, i === 0 ? 0.055 : 0.035, i === 0 ? 2 : 1);
-  }
-  const g = mergeGeometries(parts);
-  g.computeVertexNormals();
-  return g;
-}
-const FULGURITE_FRAG = /* glsl */ `
-${NOISE}
-${FOG}
-${LIGHTING}
-uniform vec3 uColor; uniform vec3 uGlowColor; uniform float uBass; uniform float uRealTime;
-varying vec3 vWorld; varying vec3 vNormal; varying float vSeed; varying float vHeight;
-void main() {
-  vec3 n = normalize(vNormal);
-  if (!gl_FrontFacing) n = -n;
-  vec3 V = normalize(uCameraPos - vWorld);
-  // Crosta de areia fundida: grão grosso e baço, com manchas de vidro negro brilhante onde a crosta lascou.
-  float crust = fbm(vWorld.xz * 14.0 + vWorld.y * 11.0);
-  float glassy = smoothstep(0.55, 0.7, crust);
-  vec3 albedo = mix(uColor * (0.7 + 0.6 * fbm(vWorld.xy * 40.0)), vec3(0.02), glassy);
-  vec3 col = lightAt(vWorld, n, albedo, 0.15);
-  vec3 H = normalize(uLightDir + V);
-  col += uLightColor * pow(max(dot(n, H), 0.0), 80.0) * glassy * 0.9;
-  col += uFogColor * pow(1.0 - max(dot(n, V), 0.0), 4.0) * 0.25 * glassy;
-  // Fissuras finas com brasa por dentro: linhas de ruído, acendem com os graves, mais vivas junto ao chão.
-  float f = abs(vnoise(vWorld.xz * 16.0 + vWorld.y * 12.0 + vSeed * 13.0) - 0.5);
-  float crack = 1.0 - smoothstep(0.0, 0.015, f);
-  float slow = 0.5 + 0.5 * sin(uRealTime * 0.5 + vSeed * 17.0);
-  float heat = (0.35 + 0.3 * slow + 1.6 * uBass) * (1.0 - 0.6 * smoothstep(0.0, 1.0, vHeight));
-  col = mix(col, uGlowColor * 2.2, crack * heat * (1.0 - glassy));
-  col += uGlowColor * crack * heat * 0.25;
-  col = applyFog(col, vWorld);
-  gl_FragColor = vec4(col, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-function shrubGeometry() {
-  const parts = [];
-  let seed = 7;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let i = 0; i < 14; ++i) {
-    const len = 0.35 + rnd() * 0.5;
-    const c = new THREE.CylinderGeometry(0.004, 0.014, len, 4, 1, true);
-    c.translate(0, len / 2, 0);
-    const tilt = 0.25 + rnd() * 0.9, yaw = rnd() * Math.PI * 2;
-    c.rotateZ(tilt); c.rotateY(yaw);
-    parts.push(c);
-    // Um ramo secundário a meio.
-    const l2 = len * 0.45, c2 = new THREE.CylinderGeometry(0.003, 0.007, l2, 3, 1, true);
-    c2.translate(0, l2 / 2, 0); c2.rotateZ(tilt + 0.6); c2.rotateY(yaw + 0.4);
-    const mid = new THREE.Vector3(0, len * 0.55, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), tilt).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-    c2.translate(mid.x, mid.y, mid.z);
-    parts.push(c2);
-  }
-  const g = mergeGeometries(parts.map((p) => p.toNonIndexed()));
-  g.computeVertexNormals();
-  return g;
-}
-
 class Scatter {
   // cell: tamanho da célula (m); chance: probabilidade de haver um objeto por célula.
   constructor(shared, geometry, { cell, chance, radius, scale, color, sway, salt, frag = SCATTER_FRAG, extra = {} }) {
@@ -361,9 +268,6 @@ export class Terrain {
     this.scatter = [
       new Scatter(shared, stoneGeometry(), { cell: 3, chance: 0.22, radius: 45, scale: [0.08, 0.7], color: '#5A5048', sway: 0, salt: 11 }),
       new Scatter(shared, stoneGeometry(0), { cell: 0.9, chance: 0.18, radius: 12, scale: [0.025, 0.09], color: '#4E463F', sway: 0, salt: 47 }),
-      new Scatter(shared, stoneGeometry(1), { cell: 7, chance: 0.3, radius: 70, scale: [0.6, 2.2], color: '#4A423C', sway: 0, salt: 61 }),
-      new Scatter(shared, fulguriteGeometry(), { cell: 8, chance: 0.28, radius: 60, scale: [1.3, 3.2], color: '#3A3029', sway: 0, salt: 29, frag: FULGURITE_FRAG,
-        extra: { uGlowColor: { value: new THREE.Color('#FF7A30') } } }),
     ];
     for (const s of this.scatter) this.group.add(s.mesh);
     this.key = '';
@@ -387,7 +291,6 @@ export class Terrain {
     this.uniforms.uRipple.value = params.sandRipple; this.uniforms.uGlint.value = params.sandGlint;
     for (const s of this.scatter) {
       s.material.uniforms.uTint.value.setRGB(...params.sandColor);
-      if (s.material.uniforms.uGlowColor && params.emberColor) s.material.uniforms.uGlowColor.value.setRGB(...params.emberColor);
       s.update(camera.x, camera.z);
     }
     const key = Math.floor(camera.x / 16) + ',' + Math.floor(camera.z / 16);
