@@ -115,7 +115,9 @@ void main() {
   vec2 uv = abs(n.z) > abs(n.x) ? vWorld.xy : vWorld.zy;
   vec2 q = uv * vec2(0.55, 0.3) + vec2(fbm(uv * 0.25), fbm(uv * 0.25 + 3.0)) * 1.8;
   float e1 = voronoiEdge(q);
-  float vein = (1.0 - smoothstep(0.0, 0.012, e1)) * smoothstep(0.6, 0.78, fbm(uv * 0.3 + 2.0)) * smoothstep(0.35, 0.6, vnoise(uv * 3.0));
+  // Ao longe os veios são mais finos do que o pixel: alargam-se e perdem força, em vez de cintilarem.
+  float vw = clamp(1.5 * fwidth(e1), 0.012, 0.25);
+  float vein = (1.0 - smoothstep(0.0, vw, e1)) * sqrt(0.012 / vw) * smoothstep(0.6, 0.78, fbm(uv * 0.3 + 2.0)) * smoothstep(0.35, 0.6, vnoise(uv * 3.0));
   float touch = gazeTouch(vWorld) * familyPresent(FAM_MURALHA);
   float gazeLight = respond(FAM_MURALHA, PR_LIGHT) * touch;
   float lit = uVeinBase + 0.12 * uIgnite + uBeatGain * uBeat + 1.0 * gazeLight;
@@ -125,7 +127,9 @@ void main() {
   float d = length(p - vec2(0.0, clamp(p.y, uCapsule.y, uCapsule.z))) - uCapsule.x;   // < 0 dentro da abertura
   float flick = 0.75 + 0.25 * vnoise(vec2(atan(p.x, p.y - (uCapsule.y + uCapsule.z) * 0.5) * 6.0, uRealTime * 1.5));
   float broken = 0.55 + 0.45 * fbm(vec2(atan(p.x, p.y - (uCapsule.y + uCapsule.z) * 0.5) * 9.0, abs(local.z) * 2.0));
-  float rim = exp(-max(d, 0.0) / 0.09) * broken * flick;
+  // O fio de luz da borda nunca fica mais fino do que ~2 pixels (senão, ao longe, vê-se aos degraus).
+  float rw = max(0.09, 2.0 * fwidth(d));
+  float rim = exp(-max(d, 0.0) / rw) * sqrt(0.09 / rw) * broken * flick;
   rim *= 1.0 - 0.5 * r.cavity;
   // Luz rasante da abertura sobre a pedra à volta: mostra o relevo (poros, lascas, fissuras).
   vec2 closest = vec2(0.0, clamp(p.y, uCapsule.y, uCapsule.z));
@@ -133,7 +137,7 @@ void main() {
   vec3 L = normalize(vec3(dir2 / max(dl, 1e-3) * (1.0 - step(d, 0.0)), 0.18));
   float rake = max(dot(r.n, L), 0.0) / (1.0 + pow(max(d, 0.0) / 0.9, 2.0));
   col += uRimColor * r.albedo * rake * uRim * 1.6 * flick;
-  col += uRimColor * rim * uRim * (1.0 + 0.4 * uBeat * uBeatGain) * (0.5 + 0.5 * smoothstep(0.2, 0.0, d));
+  col += uRimColor * rim * uRim * (1.0 + 0.4 * uBeat * uBeatGain) * (0.5 + 0.5 * smoothstep(max(0.2, 2.0 * rw), 0.0, d));
   col = applyFog(col, vWorld);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -178,16 +182,21 @@ varying vec2 vLocal; varying vec3 vWorld;
 void main() {
   float half_ = mix(0.04, ${(R + 0.05).toFixed(2)}, uOpen);
   float x = abs(vLocal.x);
-  float inside = 1.0 - smoothstep(half_ - 0.03, half_, x);
-  float edge = exp(-abs(x - half_) * 22.0) * (1.0 - uOpen * 0.7);
+  // px: tamanho de um pixel em metros no plano do portal. Todas as arestas ficam com pelo menos ~1,5 pixels de
+  // transição (o anti-aliasing do ecrã não chega a arestas feitas no shader).
+  float px = max(fwidth(vLocal.x), fwidth(vLocal.y));
+  float inside = 1.0 - smoothstep(half_ - max(0.03, 1.5 * px), half_, x);
+  float ew = max(1.0 / 22.0, 1.5 * px);
+  float edge = exp(-abs(x - half_) / ew) * sqrt(1.0 / (22.0 * ew)) * (1.0 - uOpen * 0.7);
   float dc = length(vLocal - vec2(0.0, clamp(vLocal.y, ${(BASE + R).toFixed(2)}, ${(BASE + H - R).toFixed(2)}))) - ${R.toFixed(2)};
-  float chip = 0.03 + 0.2 * smoothstep(0.35, 0.8, fbm(vLocal * 1.7 + 4.0)) + 0.05 * vnoise(vLocal * 9.0);
-  float rockEdge = smoothstep(-chip - 0.008, -chip + 0.008, dc) * uOpen;
+  float chip = 0.03 + 0.2 * smoothstep(0.35, 0.8, fbm(vLocal * 1.7 + 4.0)) + 0.05 * vnoise(vLocal * 9.0) * (1.0 - smoothstep(0.015, 0.06, px));
+  float cw = max(0.008, 1.2 * px);
+  float rockEdge = smoothstep(-chip - cw, -chip + cw, dc) * uOpen;
   vec3 stone = vec3(0.01, 0.011, 0.014);
   vec3 backlit = uSeamColor * uSeam * (0.05 + 0.08 * fbm(vLocal * 6.0));
   float solid = max(1.0 - inside, rockEdge);
   vec3 col = mix(stone, backlit, rockEdge * inside);
-  vec3 glow = uSeamColor * (edge * uSeam * 1.6 + exp(-abs(dc + chip) * 60.0) * uSeam * 0.5 * uOpen);
+  vec3 glow = uSeamColor * (edge * uSeam * 1.6 + exp(-abs(dc + chip) / max(1.0 / 60.0, 1.5 * px)) * sqrt(1.0 / (60.0 * max(1.0 / 60.0, 1.5 * px))) * uSeam * 0.5 * uOpen);
   float a = max(solid, clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 1.0));
   if (a < 0.003) discard;
   gl_FragColor = vec4((col * solid + glow) / max(a, 1e-3), a);

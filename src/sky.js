@@ -17,6 +17,24 @@ vec3 discCoords(vec3 dir, vec3 centre, float radiusDeg) {
   vec2 q = vec2(dot(dir, t), dot(dir, b)) / max(c, 1e-3);
   return vec3(q / tan(radians(radiusDeg) * 0.5), c);
 }
+// Detalhe fino do disco: cristas (ruído dobrado, com as oitavas rodadas para não se ver a grelha) e crateras.
+float ridged(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 5; ++i) { s += a * (1.0 - abs(2.0 * vnoise(p) - 1.0)); p = mat2(1.6, -1.2, 1.2, 1.6) * p + vec2(7.3, 2.9); a *= 0.5; }
+  return s;
+}
+// x: fundo da cratera (0..1), y: aro iluminado (0..1).
+vec2 craters(vec2 p) {
+  vec2 n = floor(p), f = fract(p), o = vec2(0.0);
+  for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {
+    vec2 g = vec2(float(i), float(j)), c = n + g;
+    float h = hash12(c + 13.7);
+    if (h < 0.45) continue;
+    float r = 0.12 + 0.3 * hash12(c + 3.1), d = length(g + hash22(c) - f) / r;
+    o = max(o, vec2(1.0 - smoothstep(0.55, 0.9, d), smoothstep(0.7, 0.95, d) * (1.0 - smoothstep(0.98, 1.2, d))));
+  }
+  return o;
+}
 // Um corpo celeste: disco iluminado com textura de ruído, limbo escurecido e halo.
 vec3 body(vec3 dir, vec3 centre, float size, float kindMoon, float kindPlanet, float kindSun, vec3 colour, float halo, float gaze, out float cover) {
   cover = 0.0;
@@ -34,8 +52,19 @@ vec3 body(vec3 dir, vec3 centre, float size, float kindMoon, float kindPlanet, f
     vec2 uv = dc.xy * 3.0;
     float maria = fbm(uv + 4.0) * 0.6 + fbm(uv * 3.1) * 0.25;
     float moonAlb = 0.62 + 0.38 * smoothstep(0.35, 0.65, maria) - 0.18 * smoothstep(0.55, 0.75, fbm(uv * 1.7 + 9.0));
+    // Num disco grande o ruído largo sozinho parece desfocado: junta-se relevo fino e nítido (só se o disco
+    // tiver tamanho para se ver).
+    float big = smoothstep(4.0, 9.0, size);
+    if (big > 0.0) {
+      vec2 c1 = craters(uv * 1.6 + 2.0), c2 = craters(uv * 4.3 + 11.0), c3 = craters(uv * 10.0 + 5.0);
+      float pit = max(c1.x, max(c2.x * 0.8, c3.x * 0.6)), ring = max(c1.y, max(c2.y * 0.8, c3.y * 0.6));
+      float fine = ridged(uv * 2.2 + 1.0);
+      moonAlb = mix(moonAlb, (moonAlb * (0.78 + 0.4 * fine) - 0.14 * pit + 0.12 * ring), big);
+    }
     // Planeta: faixas horizontais suaves e um lado em sombra.
     float bands = 0.82 + 0.18 * sin(dc.y * 7.0 + fbm(uv * 0.7) * 3.0);
+    // Planeta: turbulência fina ao longo das faixas, para o disco não parecer ampliado.
+    if (kindPlanet > 0.5) bands *= 0.86 + 0.26 * ridged(vec2(uv.x * 1.3 + fbm(uv * 1.1) * 1.5, uv.y * 5.0));
     float lit = kindPlanet > 0.5 ? smoothstep(-0.55, 0.65, dot(n, normalize(vec3(-0.45, 0.35, 0.8)))) : 1.0;
     float limb = mix(1.0, pow(n.z, 0.45), 0.85);
     float alb = kindMoon * moonAlb + kindPlanet * bands + kindSun * 6.0;
@@ -44,10 +73,10 @@ vec3 body(vec3 dir, vec3 centre, float size, float kindMoon, float kindPlanet, f
     surface = mix(surface, uSkyFog * 1.2, uHaze * 0.5 * kindPlanet);
     // Véu de bruma: o disco perde contraste e contorno e fica atrás de fiapos de névoa que passam devagar.
     vec3 glowCol = colour * halo * 0.7 + uSkyFog * 0.6;
-    surface = mix(surface, glowCol, veil * 0.55);
+    surface = mix(surface, glowCol, veil * 0.4);
     float wisp = smoothstep(0.35, 0.8, fbm(dc.xy * 1.3 + vec2(uSkyTime * 0.015, uSkyTime * 0.004)));
     surface = mix(surface, glowCol * 0.8, veil * 0.55 * wisp);
-    float edge = smoothstep(1.0, 0.985 - 0.22 * veil, r);
+    float edge = smoothstep(1.0, 0.985 - 0.09 * veil, r);
     col = mix(col, surface, edge * (1.0 - 0.25 * veil));
     cover = edge * (1.0 - 0.3 * veil);
   }

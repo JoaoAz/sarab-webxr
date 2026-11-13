@@ -111,6 +111,19 @@ export class Timeline {
   // espessar da bruma à volta do plano do portal. O mundo é um só: o que está do outro lado já existe e vê-se
   // pela abertura; só a luz, o céu e a atmosfera mudam, devagar.
   params(t) {
+    const o = this.blended(t);
+    // Astros grandes entram e saem muito devagar (astro.appear / astro.vanish, em segundos, no timeline.json),
+    // por cima do apagar/acender curto das transições.
+    const i = this.phaseIndex(t), p = this.phases[i];
+    const shown = JSON.stringify(o.astroDir) === JSON.stringify(p.params.astroDir) && o.astroSize === p.params.astroSize ? p : this.phases[i - 1];
+    const a = shown?.astro;
+    if (!a || !(a.appear > 0 || a.vanish > 0)) return o;
+    let env = 1;
+    if (a.appear > 0) env *= smooth(shown.start, shown.start + a.appear, t);
+    if (a.vanish > 0) env *= 1 - smooth(shown.end - a.vanish, shown.end, t);
+    return { ...o, astroFade: (o.astroFade ?? 1) * env };
+  }
+  blended(t) {
     const i = this.phaseIndex(t), p = this.phases[i], n = this.phases[i + 1];
     const ntr = n?.transition;
     if (ntr?.type === 'portal' && t > n.start - (ntr.before ?? 10)) return this.portalBlend(n, t, ntr);
