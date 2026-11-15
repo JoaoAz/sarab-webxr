@@ -320,48 +320,65 @@
       },
       "exposure": 0.5,
       "sparks": 0.7,
-      "sparkColor": "#8FB8FF",
-      "meteors": {
-        "_comentario": "Chuva de meteoritos: raros de start a build, alguns por segundo até peak, o céu riscado até cut. radiant: [azimute, elevação] do ponto de onde vêm (quase no zénite: caem quase paralelos); spread: desvio de cada risco, em graus. peakRate: riscos por segundo no pico. bolides: frações do tempo (0..1) em que passam os grandes. impacts: os que batem no chão, [fração do tempo, x em metros, metros à frente]. gain, flash e glow: força dos riscos, do clarão nas dunas e do brilho no ponto de impacto.",
-        "start": 222,
-        "build": 232,
-        "peak": 243,
-        "cut": 255,
-        "radiant": [
-          0,
-          76
+      "sparkColor": "#C8D4FF",
+      "comets": {
+        "_comentario": "Cometas distantes. list: az/el em graus (azimute 0 = em frente, a lua está em 0/12), tail = comprimento da cauda em graus, drift = quanto derivam [azimute, elevação] entre o aparecer e o apagar, gain = brilho. sun: ponto de onde as caudas fogem. appear e vanish: [início, fim] em segundos.",
+        "appear": [
+          223,
+          246
         ],
-        "spread": 16,
-        "peakRate": 45,
-        "bolides": [
-          0.3,
-          0.55,
-          0.72,
-          0.86,
-          0.96
+        "vanish": [
+          254,
+          270
         ],
-        "impacts": [
-          [
-            0.5,
-            -150,
-            330
-          ],
-          [
-            0.78,
-            210,
-            420
-          ],
-          [
-            0.93,
-            -60,
-            520
-          ]
+        "sun": [
+          200,
+          -35
         ],
         "gain": 1,
-        "flash": 1,
-        "glow": 1
-      },
-      "sparkFall": 1
+        "list": [
+          {
+            "az": -58,
+            "el": 36,
+            "tail": 17,
+            "drift": [
+              2,
+              1
+            ],
+            "gain": 1.0
+          },
+          {
+            "az": 44,
+            "el": 50,
+            "tail": 13,
+            "drift": [
+              1.5,
+              -1
+            ],
+            "gain": 0.8
+          },
+          {
+            "az": -18,
+            "el": 68,
+            "tail": 10,
+            "drift": [
+              -1,
+              1
+            ],
+            "gain": 0.6
+          },
+          {
+            "az": 86,
+            "el": 27,
+            "tail": 20,
+            "drift": [
+              -12,
+              5
+            ],
+            "gain": 0.9
+          }
+        ]
+      }
     },
     {
       "id": "fogo",
