@@ -319,19 +319,44 @@
         "amount": 0.6
       },
       "exposure": 0.5,
-      "sparks": 1.0,
+      "sparks": 0.7,
       "sparkColor": "#8FB8FF",
       "meteors": {
-        "_comentario": "Chuva de meteoritos: raros de start a build, dezenas por segundo até peak, centenas até cut (corte súbito). radiant: [azimute, elevação] em graus. peakRate: meteoritos por segundo no pico. gain, flash e glow: força dos riscos, do clarão no chão e do brilho no horizonte.",
+        "_comentario": "Chuva de meteoritos: raros de start a build, alguns por segundo até peak, o céu riscado até cut. radiant: [azimute, elevação] do ponto de onde vêm (quase no zénite: caem quase paralelos); spread: desvio de cada risco, em graus. peakRate: riscos por segundo no pico. bolides: frações do tempo (0..1) em que passam os grandes. impacts: os que batem no chão, [fração do tempo, x em metros, metros à frente]. gain, flash e glow: força dos riscos, do clarão nas dunas e do brilho no ponto de impacto.",
         "start": 222,
         "build": 232,
         "peak": 243,
-        "cut": 254,
+        "cut": 255,
         "radiant": [
-          5,
-          28
+          0,
+          76
         ],
-        "peakRate": 300,
+        "spread": 16,
+        "peakRate": 45,
+        "bolides": [
+          0.3,
+          0.55,
+          0.72,
+          0.86,
+          0.96
+        ],
+        "impacts": [
+          [
+            0.5,
+            -150,
+            330
+          ],
+          [
+            0.78,
+            210,
+            420
+          ],
+          [
+            0.93,
+            -60,
+            520
+          ]
+        ],
         "gain": 1,
         "flash": 1,
         "glow": 1
