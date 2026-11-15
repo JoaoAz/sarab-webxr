@@ -320,65 +320,7 @@
       },
       "exposure": 0.5,
       "sparks": 0.7,
-      "sparkColor": "#C8D4FF",
-      "comets": {
-        "_comentario": "Cometas distantes. list: az/el em graus (azimute 0 = em frente, a lua está em 0/12), tail = comprimento da cauda em graus, drift = quanto derivam [azimute, elevação] entre o aparecer e o apagar, gain = brilho. sun: ponto de onde as caudas fogem. appear e vanish: [início, fim] em segundos.",
-        "appear": [
-          223,
-          246
-        ],
-        "vanish": [
-          254,
-          270
-        ],
-        "sun": [
-          200,
-          -35
-        ],
-        "gain": 1,
-        "list": [
-          {
-            "az": -58,
-            "el": 36,
-            "tail": 17,
-            "drift": [
-              2,
-              1
-            ],
-            "gain": 1.0
-          },
-          {
-            "az": 44,
-            "el": 50,
-            "tail": 13,
-            "drift": [
-              1.5,
-              -1
-            ],
-            "gain": 0.8
-          },
-          {
-            "az": -18,
-            "el": 68,
-            "tail": 10,
-            "drift": [
-              -1,
-              1
-            ],
-            "gain": 0.6
-          },
-          {
-            "az": 86,
-            "el": 27,
-            "tail": 20,
-            "drift": [
-              -12,
-              5
-            ],
-            "gain": 0.9
-          }
-        ]
-      }
+      "sparkColor": "#C8D4FF"
     },
     {
       "id": "fogo",
