@@ -9,7 +9,7 @@ import { SessionLog } from './session-log.js';
 import { Rig } from './rig.js';
 import { XR } from './xr.js';
 import { World } from './world.js';
-import { Hud } from './hud.js';
+import { Hud, Clock } from './hud.js';
 
 const params = new URLSearchParams(location.search);
 // Com o Vite (npm run dev / dist) os ficheiros de public/ ficam na raiz; no Live Server sem build ficam em public/.
@@ -35,7 +35,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const pixelRatio = Number(params.get('scale')) || Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 
-let timeline, audio, beats, gaze, music, log, rig, world, xr, hud, analysis, provisionalBuffer = null;
+let timeline, audio, beats, gaze, music, log, rig, world, xr, hud, clock, analysis, provisionalBuffer = null;
 let started = false, ended = false, trackSource = '';
 
 function size() {
@@ -103,6 +103,7 @@ async function preload() {
     audio.onStall = (state) => log?.event('audio_stall', currentT, currentXR, { state });
     world.terrain.loadMaps(ASSETS + 'textures/sand/', renderer).catch(() => {});   // CC0 opcionais (tools/fetch-textures.mjs)
     hud = new Hud($('hud')); hud.attach(rig.camera);
+    clock = new Clock($('clock'), params.has('relogio')); clock.attach(rig.camera);
     gaze = new Gaze({ phaseAt: (t) => timeline.phase(t).id, enabled: !params.has('nogaze') });
     world.registerAttention(gaze.attention, () => rig.head(!!xr?.session).eye);
     log = new SessionLog({ enabled: !params.has('nolog'), meta: { track: trackSource, onsets: analysis.onsets.length, duration: audio.duration, params: Object.fromEntries(params) } });
@@ -170,6 +171,9 @@ function step(t, dt, xrFrame, xrTime, preview = false) {
     log.event('xr_diag', t, xrTime, { camY: +drawn.y.toFixed(3), camZ: +drawn.z.toFixed(2), poseY: tp ? +tp.y.toFixed(3) : null, emulated: !!pose?.emulatedPosition, eyeY: +head.eye[1].toFixed(3), dollyZ: +rig.dolly.position.z.toFixed(2),
       calibY: +rig.calib.position.y.toFixed(3), calibrations: rig.calibrations, ctx: audio.ctx.state, ctxTime: +audio.ctx.currentTime.toFixed(2), graph: +audio.graphSeconds().toFixed(2), stalled: !!audio._stalled });
   }
+  // Contador de tempo (T no PC, qualquer botão do comando no Quest).
+  if (vr && clock.pollButtons(xr.session)) log.event('clock_toggle', t, xrTime, { on: clock.on });
+  clock.set(t, timeline.phases[pi].id, vr);
   ++frames;
   const nowMs = performance.now();
   if (nowMs - fpsTime > 500) { fps = frames * 1000 / (nowMs - fpsTime); frames = 0; fpsTime = nowMs; }
@@ -247,7 +251,7 @@ vrButton.addEventListener('click', async () => {
     status.textContent = `Não foi possível entrar em VR: ${e.message}`;
     return;
   }
-  rig.startVR(world.scene); gaze.mode = 'vr'; lastDiag = 0;
+  rig.startVR(world.scene); gaze.mode = 'vr'; lastDiag = 0; clock.pressed = true;
   log.event('xr_enter', at, null, { scale });
   begin(at);
 });
@@ -261,6 +265,7 @@ $('log').addEventListener('click', () => log?.download());
 window.addEventListener('keydown', (e) => {
   if (!started) return;
   if (e.code === 'KeyL') log.download();
+  if (e.code === 'KeyT') clock.toggle();
   if (!DEBUG) return;
   const seek = (t) => { audio.seek(Math.max(0, Math.min(t, timeline.duration - 0.5))); music.reset(); log.event('seek', audio.offset, null, {}); };
   if (e.code === 'Space') { if (audio.playing) { audio.pause(); log.event('pause', audio.offset, null, {}); } else audio.play(audio.offset); e.preventDefault(); }

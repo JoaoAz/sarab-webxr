@@ -13,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(base + '?debug&iwer&vrscale=0.4&t=100');
+await page.goto(base + '?debug&iwer&relogio&vrscale=0.4&t=100');
 await page.waitForFunction(() => window.__sarab?.ready() && !document.getElementById('vr').hidden, null, { timeout: 240000 });
 // A cabeça começa fora do centro e virada 40° para a esquerda: a colocação tem de a pôr no caminho, virada para −z.
 await page.evaluate(() => { const d = window.__xrDevice; d.position.set(0.3, 1.1, 0.2); d.quaternion.set(0, Math.sin(0.35), 0, Math.cos(0.35)); });

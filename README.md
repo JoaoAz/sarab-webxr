@@ -11,7 +11,7 @@ Esta versão cobre o primeiro bloco do plano: **F1 (base técnica)**, **F2 (Limi
 - `Publicar.cmd`: gera `dist\` e pré-visualiza em `http://localhost:5191`.
 - Sem build (Live Server): abrir `index.html`; o three vem do jsdelivr pelo importmap e os dados de `public/`.
 
-No desktop: o rato olha à volta (clicar prende o rato), `WASD`/`QE` deslocam a pessoa dentro do dolly (com `Shift` mais depressa), `L` descarrega o registo da sessão.
+No desktop: o rato olha à volta (clicar prende o rato), `WASD`/`QE` deslocam a pessoa dentro do dolly (com `Shift` mais depressa), `L` descarrega o registo da sessão, `T` liga/desliga o contador de tempo (mm:ss e fase). No Quest, o contador liga e desliga com qualquer botão do comando e aparece num painel pequeno em baixo; `?relogio` abre já com ele ligado.
 
 ### Opções de URL
 
