@@ -172,7 +172,12 @@ function step(t, dt, xrFrame, xrTime, preview = false) {
       calibY: +rig.calib.position.y.toFixed(3), calibrations: rig.calibrations, ctx: audio.ctx.state, ctxTime: +audio.ctx.currentTime.toFixed(2), graph: +audio.graphSeconds().toFixed(2), stalled: !!audio._stalled });
   }
   // Contador de tempo (T no PC, qualquer botão do comando no Quest).
-  if (vr && clock.pollButtons(xr.session)) log.event('clock_toggle', t, xrTime, { on: clock.on });
+  if (vr) {
+    if (clock.pollButtons(xr.session)) log.event('clock_toggle', t, xrTime, { on: clock.on });
+    // Manípulo: esquerda/direita ±10 s, cima/baixo fase seguinte/anterior.
+    const move = clock.pollStick(xr.session, now);
+    if (move && !ended) { if (move[0]) seekBy(10 * move[0]); else seekPhase(move[1]); }
+  }
   clock.set(t, timeline.phases[pi].id, vr);
   ++frames;
   const nowMs = performance.now();
@@ -262,17 +267,29 @@ $('wav').addEventListener('click', () => {
 });
 $('log').addEventListener('click', () => log?.download());
 
+function seekTo(t) {
+  audio.seek(Math.max(0, Math.min(t, timeline.duration - 0.5))); music.reset(); clock.flash();
+  log.event('seek', audio.offset, null, {});
+}
+function seekBy(seconds) { seekTo(audio.graphSeconds() + seconds); }
+// dir = 1: início da fase seguinte; dir = −1: início desta fase (ou da anterior, se se está nos primeiros 2 s).
+function seekPhase(dir) {
+  const g = audio.graphSeconds(), i = timeline.phaseIndex(g);
+  if (dir > 0) { const p = timeline.phases[i + 1]; if (p) seekTo(p.start); }
+  else seekTo(timeline.phases[Math.max(0, g - timeline.phases[i].start < 2 ? i - 1 : i)].start);
+}
 window.addEventListener('keydown', (e) => {
   if (!started) return;
   if (e.code === 'KeyL') log.download();
   if (e.code === 'KeyT') clock.toggle();
-  if (!DEBUG) return;
-  const seek = (t) => { audio.seek(Math.max(0, Math.min(t, timeline.duration - 0.5))); music.reset(); log.event('seek', audio.offset, null, {}); };
+  // Andar no tempo (sempre disponível, não só com ?debug): o contador aparece uns segundos a mostrar onde se ficou.
+  if (ended) return;
   if (e.code === 'Space') { if (audio.playing) { audio.pause(); log.event('pause', audio.offset, null, {}); } else audio.play(audio.offset); e.preventDefault(); }
-  if (e.code === 'ArrowRight') seek(audio.graphSeconds() + 10);
-  if (e.code === 'ArrowLeft') seek(audio.graphSeconds() - 10);
-  if (e.code === 'PageDown') { const p = timeline.phases[timeline.phaseIndex(audio.graphSeconds()) + 1]; if (p) seek(p.start); }
-  if (e.code === 'PageUp') { const i = timeline.phaseIndex(audio.graphSeconds()); seek(timeline.phases[Math.max(0, audio.graphSeconds() - timeline.phases[i].start < 2 ? i - 1 : i)].start); }
+  if (e.code === 'ArrowRight') { seekBy(10); e.preventDefault(); }
+  if (e.code === 'ArrowLeft') { seekBy(-10); e.preventDefault(); }
+  if (e.code === 'PageDown') { seekPhase(1); e.preventDefault(); }
+  if (e.code === 'PageUp') { seekPhase(-1); e.preventDefault(); }
+  if (!DEBUG) return;
   if (e.code === 'KeyG') { gaze.enabled = !gaze.enabled; log.event('gaze_toggle', currentT, null, { enabled: gaze.enabled }); }
   if (e.code === 'KeyM') { music.enabled = !music.enabled; }
 });

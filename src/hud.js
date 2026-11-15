@@ -42,7 +42,7 @@ export class Clock {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.065),
       new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     this.mesh.position.set(0, -0.2, -1.0); this.mesh.rotation.x = -0.2; this.mesh.renderOrder = 1001; this.mesh.visible = false;
-    this.text = ''; this.pressed = true;   // true: um botão ainda carregado ao entrar em VR não conta
+    this.text = ''; this.pressed = true; this.flashUntil = 0; this.stickNext = 0; this.stickHeld = false;   // true: um botão ainda carregado ao entrar em VR não conta
   }
   attach(camera) { camera.add(this.mesh); }
   toggle() {
@@ -50,19 +50,37 @@ export class Clock {
     try { localStorage.setItem('sarab-relogio', this.on ? '1' : '0'); } catch { /* sem armazenamento */ }
     return this.on;
   }
-  // Botões dos comandos (gatilho, punho, A/B/X/Y): liga ou desliga ao carregar. Devolve true se mudou.
+  // Botões dos comandos (gatilho, punho, A/B/X/Y; o clique do manípulo não conta): liga ou desliga ao carregar. Devolve true se mudou.
   pollButtons(session) {
     let any = false;
-    for (const src of session?.inputSources ?? []) for (const b of src.gamepad?.buttons ?? []) if (b.pressed) any = true;
+    for (const src of session?.inputSources ?? []) (src.gamepad?.buttons ?? []).forEach((b, i) => { if (b.pressed && i !== 2 && i !== 3) any = true; });
     const changed = any && !this.pressed;
     this.pressed = any;
     if (changed) this.toggle();
     return changed;
   }
+  // Mostra o contador durante uns segundos mesmo desligado (depois de um salto no tempo).
+  flash(seconds = 3) { this.flashUntil = performance.now() + seconds * 1000; }
+  // Manípulos dos comandos: devolve [±1, 0] (esquerda/direita), [0, ±1] (baixo/cima) ou null. Um empurrão dá um
+  // passo; mantido, repete de 0,4 em 0,4 s.
+  pollStick(session, now) {
+    let x = 0, y = 0;
+    for (const src of session?.inputSources ?? []) {
+      const a = src.gamepad?.axes; if (!a || a.length < 4) continue;
+      if (Math.abs(a[2]) > Math.abs(x)) x = a[2];
+      if (Math.abs(a[3]) > Math.abs(y)) y = a[3];
+    }
+    const pushed = Math.max(Math.abs(x), Math.abs(y)) > 0.6;
+    if (!pushed) { this.stickHeld = false; return null; }
+    if (this.stickHeld && now < this.stickNext) return null;
+    this.stickNext = now + (this.stickHeld ? 0.4 : 0.6); this.stickHeld = true;
+    return Math.abs(x) >= Math.abs(y) ? [Math.sign(x), 0] : [0, -Math.sign(y)];
+  }
   static format(t) { const s = Math.max(0, Math.floor(t)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
   set(t, phase, vr) {
-    this.el.hidden = !this.on || vr; this.mesh.visible = this.on && vr;
-    if (!this.on) return;
+    const show = this.on || performance.now() < this.flashUntil;
+    this.el.hidden = !show || vr; this.mesh.visible = show && vr;
+    if (!show) return;
     const text = Clock.format(t) + ' · ' + phase, key = text + (vr ? '|vr' : '|pc');
     if (key === this.text) return;
     this.text = key;

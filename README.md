@@ -11,13 +11,13 @@ Esta versão cobre o primeiro bloco do plano: **F1 (base técnica)**, **F2 (Limi
 - `Publicar.cmd`: gera `dist\` e pré-visualiza em `http://localhost:5191`.
 - Sem build (Live Server): abrir `index.html`; o three vem do jsdelivr pelo importmap e os dados de `public/`.
 
-No desktop: o rato olha à volta (clicar prende o rato), `WASD`/`QE` deslocam a pessoa dentro do dolly (com `Shift` mais depressa), `L` descarrega o registo da sessão, `T` liga/desliga o contador de tempo (mm:ss e fase). No Quest, o contador liga e desliga com qualquer botão do comando e aparece num painel pequeno em baixo; `?relogio` abre já com ele ligado.
+No desktop: o rato olha à volta (clicar prende o rato), `WASD`/`QE` deslocam a pessoa dentro do dolly (com `Shift` mais depressa), `L` descarrega o registo da sessão, `T` liga/desliga o contador de tempo (mm:ss e fase). No Quest, o contador liga e desliga com qualquer botão do comando e aparece num painel pequeno em baixo; `?relogio` abre já com ele ligado. Andar no tempo: no PC `←`/`→` ±10 s, `PgUp`/`PgDn` fase anterior/seguinte e `Espaço` pausa; no Quest, o manípulo do comando para a esquerda/direita ±10 s e para baixo/cima fase anterior/seguinte. Depois de cada salto o contador aparece 3 s.
 
 ### Opções de URL
 
 | Opção | O que faz |
 | --- | --- |
-| `?debug` | HUD (tempo, fase, fps, desenhos, triângulos, graves, olhar, registo; em VR num painel em baixo), cubos de teste da F1, e as teclas `Espaço` pausa, `←`/`→` ±10 s, `PgUp`/`PgDn` fase anterior/seguinte, `G` liga/desliga a resposta ao olhar, `M` as notas |
+| `?debug` | HUD (tempo, fase, fps, desenhos, triângulos, graves, olhar, registo; em VR num painel em baixo), cubos de teste da F1, e as teclas `G` liga/desliga a resposta ao olhar, `M` as notas |
 | `?t=105` | começa aos 105 s |
 | `?greybox` | só os cubos de teste (um pisca em cada ataque, o outro responde ao olhar) |
 | `?nogaze`, `?nonotes`, `?nolog` | desligam a resposta visual ao olhar, as notas do olhar, o registo |
