@@ -9,7 +9,7 @@ const VERT = /* glsl */ `
 ${NOISE}
 ${DUNES}
 attribute vec4 aSeed;   // xyz: posição base (0..1), w: fase de vida
-uniform vec3 uCameraPos; uniform float uRealTime; uniform float uPixelScale; uniform float uAmount; uniform float uBass; uniform vec3 uWind; uniform vec4 uFlow;
+uniform vec3 uCameraPos; uniform float uRealTime; uniform float uPixelScale; uniform float uAmount; uniform float uBass; uniform vec3 uWind; uniform vec4 uFlow; uniform float uFall;
 varying float vAlpha; varying float vHeat; varying vec3 vWorld;
 const vec3 BOX = vec3(60.0, 9.0, 60.0);
 void main() {
@@ -24,7 +24,10 @@ void main() {
   vec3 swirl = vec3(sin(age * 9.0 + aSeed.x * 20.0), 0.0, cos(age * 7.0 + aSeed.z * 20.0)) * (0.4 + 0.8 * aSeed.y) * (1.0 + 1.5 * uFlow.y);
   vec3 local = mod(base * BOX + wind + swirl - uCameraPos, BOX) - BOX * 0.5;
   vec3 p = uCameraPos + local;
-  p.y = duneHeight(p.xz) + 0.1 + base.y * 1.5 + age * (1.0 + 4.0 * aSeed.y) + 0.3 * sin(age * 11.0 + aSeed.x * 30.0);
+  float rise = 0.1 + base.y * 1.5 + age * (1.0 + 4.0 * aSeed.y);
+  // uFall (sparkFall da fase): em vez de subirem do chão, caem devagar de cima, como restos de meteorito.
+  float fall = 0.2 + (1.0 - age) * (2.5 + 7.0 * aSeed.y) + base.y;
+  p.y = duneHeight(p.xz) + mix(rise, fall, uFall) + 0.3 * sin(age * 11.0 + aSeed.x * 30.0);
   // Só uma fração existe conforme a quantidade da fase; acendem depressa, apagam devagar, tremeluzem.
   float exists = step(aSeed.x, uAmount * uFlow.x);
   float env = smoothstep(0.0, 0.06, age) * (1.0 - smoothstep(0.45, 1.0, age));
@@ -62,7 +65,7 @@ export class Sparks {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
     g.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
     this.material = new THREE.ShaderMaterial({
-      uniforms: { ...shared, uPixelScale: { value: 800 }, uAmount: { value: 0 }, uSparkColor: { value: new THREE.Color('#FFB868') } },
+      uniforms: { ...shared, uPixelScale: { value: 800 }, uAmount: { value: 0 }, uFall: { value: 0 }, uSparkColor: { value: new THREE.Color('#FFB868') } },
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     this.mesh = new THREE.Points(g, this.material);
@@ -71,7 +74,7 @@ export class Sparks {
   }
   update(params, pixelScale) {
     const u = this.material.uniforms;
-    u.uAmount.value = params.sparks ?? 0;
+    u.uAmount.value = params.sparks ?? 0; u.uFall.value = params.sparkFall ?? 0;
     u.uPixelScale.value = pixelScale;
     if (params.sparkColor) u.uSparkColor.value.setRGB(...params.sparkColor);
     this.mesh.visible = u.uAmount.value > 0.001;

@@ -319,8 +319,24 @@
         "amount": 0.6
       },
       "exposure": 0.5,
-      "sparks": 0.7,
-      "sparkColor": "#C8D4FF"
+      "sparks": 1.0,
+      "sparkColor": "#8FB8FF",
+      "meteors": {
+        "_comentario": "Chuva de meteoritos: raros de start a build, dezenas por segundo até peak, centenas até cut (corte súbito). radiant: [azimute, elevação] em graus. peakRate: meteoritos por segundo no pico. gain, flash e glow: força dos riscos, do clarão no chão e do brilho no horizonte.",
+        "start": 222,
+        "build": 232,
+        "peak": 243,
+        "cut": 254,
+        "radiant": [
+          5,
+          28
+        ],
+        "peakRate": 300,
+        "gain": 1,
+        "flash": 1,
+        "glow": 1
+      },
+      "sparkFall": 1
     },
     {
       "id": "fogo",
