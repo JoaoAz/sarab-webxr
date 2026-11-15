@@ -120,7 +120,9 @@ export class Dome {
     const [b0, b1] = c.break ?? [c.full + (c.hold ?? 2), c.end - 4];
     // start→full: primeiro os fios radiais, depois a malha a crescer; b0→b1: simplifica-se (abre em grelha,
     // perde linhas por metades, recolhe para a lua); até end: o que resta apaga-se.
-    const grow = smooth(c.start, c.full, t), out = 1 - smooth(b1 - 3, c.end, t);
+    // Fase final: a partir de s0 (dome.spinFrom) a marca roda no sentido anti-horário, recolhe para a lua e apaga-se, tudo junto.
+    const s0 = c.spinFrom ?? b0 + (b1 - b0) * 0.35;
+    const grow = smooth(c.start, c.full, t), out = 1 - smooth(s0, c.end, t);
     this.mesh.visible = t > c.start && t < c.end;
     if (!this.mesh.visible) return;
     u.uReach.value = 0.25 + 1.5 * smooth(c.start, c.start + (c.full - c.start) * 0.55, t);
@@ -128,9 +130,7 @@ export class Dome {
     const b = smooth(b0, b1, t);
     u.uOpen.value = smooth(0, 0.3, b);
     u.uLevels.value = 4 * smooth(0.22, 0.75, b);
-    u.uShrink.value = smooth(0.66, 1, b);
-    // Enquanto recolhe e se apaga, a marca roda devagar no sentido contrário ao dos ponteiros do relógio.
-    const s0 = b0 + (b1 - b0) * 0.55;
+    u.uShrink.value = smooth(s0, b1, t);
     u.uSpin.value = (c.spin ?? 1.6) * Math.pow(smooth(s0, c.end, t), 1.2);
     u.uLevel.value = (c.gain ?? 1) * (0.12 + 0.88 * grow * grow) * smooth(c.start, c.start + 3, t) * out;
     u.uWave.value = t * (c.waveSpeed ?? 2.2);

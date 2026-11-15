@@ -322,7 +322,7 @@
       "sparks": 0.7,
       "sparkColor": "#C8D4FF",
       "dome": {
-        "_comentario": "Malha de luz na abóbada, centrada na lua. start: aparecem os fios radiais; full: malha completa; break: [início, fim] da desconstrução (abre em grelha polar, perde linhas por metades, recolhe para a lua a rodar); end: apagada. rings: número de anéis; cells: escamas por anel; spread: até onde chega a malha (rad a partir da lua); gain: brilho; waveSpeed: velocidade das ondas; spin: quanto roda (rad, sentido anti-horário) ao recolher.",
+        "_comentario": "Malha de luz na abóbada, centrada na lua. start: aparecem os fios radiais; full: malha completa; break: [início, fim] da desconstrução (abre em grelha polar, perde linhas por metades, recolhe para a lua a rodar); end: apagada. rings: número de anéis; cells: escamas por anel; spread: até onde chega a malha (rad a partir da lua); gain: brilho; waveSpeed: velocidade das ondas; spin: quanto roda (rad, sentido anti-horário) ao recolher; spinFrom: quando começam a rotação, o recolher e o fade (s).",
         "start": 240,
         "full": 257,
         "end": 298,
@@ -332,6 +332,7 @@
         "gain": 1,
         "waveSpeed": 2.2,
         "spin": 1.6,
+        "spinFrom": 272,
         "break": [
           261,
           292
