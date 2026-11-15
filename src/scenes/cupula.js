@@ -6,7 +6,7 @@
 // Fim (dome.break): em vez de se apagar, simplifica-se, sempre simétrica e por igual em todo o céu:
 // 1) as escamas abrem-se e a malha passa a uma grelha polar de anéis e raios;
 // 2) a grelha perde metade das linhas de cada vez (um anel e um raio sim, outro não; depois de 4 em 4, …);
-// 3) o pouco que resta recolhe para a lua e apaga-se.
+// 3) o pouco que resta recolhe para a lua, rodando no sentido anti-horário, e apaga-se.
 import * as THREE from 'three';
 import { direction } from '../timeline.js';
 
@@ -26,6 +26,7 @@ uniform float uWave;      // fase das ondas que passam nos anéis
 uniform float uOpen;      // 0 escamas → 1 grelha de anéis e raios
 uniform float uLevels;    // quantas vezes a grelha já perdeu metade das linhas (0..4)
 uniform float uShrink;    // 0 no lugar → 1 recolhida para a lua
+uniform float uSpin;      // rotação (rad) em torno da lua, positiva = contrária aos ponteiros do relógio
 uniform float uBass; uniform float uRings; uniform float uCells; uniform vec3 uColor;
 varying vec3 vDir;
 const float PI = 3.14159265;
@@ -44,7 +45,7 @@ void main() {
   // Ao recolher, o desenho encolhe para a lua: lê-se o padrão mais para fora do que o sítio real.
   float th = th0 * (1.0 + 3.5 * uShrink * uShrink);
   if (th > uReach + 0.05 || uLevel <= 0.001) discard;
-  float phi = atan(dot(d, uV), dot(d, uU));
+  float phi = atan(dot(d, uV), dot(d, uU)) - uSpin;   // U aponta à direita e V para cima: phi cresce no sentido anti-horário
   float px = max(fwidth(th), 1e-5);                       // tamanho de um pixel em radianos
   // Anéis: mais apertados junto à lua, mais largos para fora.
   const float TMAX = 1.5;
@@ -106,7 +107,7 @@ export class Dome {
     const centre = new THREE.Vector3(...direction(c.centre?.[0] ?? a.azimuth ?? 0, c.centre?.[1] ?? a.elevation ?? 20));
     const U = new THREE.Vector3().crossVectors(centre, new THREE.Vector3(0, 1, 0)).normalize();
     const V = new THREE.Vector3().crossVectors(U, centre).normalize();
-    this.uniforms = { uCentre: { value: centre }, uU: { value: U }, uV: { value: V }, uEdge: { value: 0 }, uReach: { value: 0 }, uLevel: { value: 0 }, uWave: { value: 0 }, uOpen: { value: 0 }, uLevels: { value: 0 }, uShrink: { value: 0 },
+    this.uniforms = { uCentre: { value: centre }, uU: { value: U }, uV: { value: V }, uEdge: { value: 0 }, uReach: { value: 0 }, uLevel: { value: 0 }, uWave: { value: 0 }, uOpen: { value: 0 }, uLevels: { value: 0 }, uShrink: { value: 0 }, uSpin: { value: 0 },
       uBass: shared.uBass, uRings: { value: c.rings ?? 34 }, uCells: { value: c.cells ?? 96 }, uColor: { value: new THREE.Color(c.color ?? '#DCE6F2') } };
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, side: THREE.BackSide }));
@@ -128,6 +129,9 @@ export class Dome {
     u.uOpen.value = smooth(0, 0.3, b);
     u.uLevels.value = 4 * smooth(0.22, 0.75, b);
     u.uShrink.value = smooth(0.66, 1, b);
+    // Enquanto recolhe e se apaga, a marca roda devagar no sentido contrário ao dos ponteiros do relógio.
+    const s0 = b0 + (b1 - b0) * 0.55;
+    u.uSpin.value = (c.spin ?? 1.6) * Math.pow(smooth(s0, c.end, t), 1.2);
     u.uLevel.value = (c.gain ?? 1) * (0.12 + 0.88 * grow * grow) * smooth(c.start, c.start + 3, t) * out;
     u.uWave.value = t * (c.waveSpeed ?? 2.2);
   }
