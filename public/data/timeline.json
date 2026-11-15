@@ -421,7 +421,13 @@
         },
         "veil": 0.85,
         "appear": 32,
-        "vanish": 26
+        "set": {
+          "_comentario": "Ocaso: entre from e to (s) a lua desce devagar até elevation (graus, abaixo do horizonte); a luz desce com ela; perto do horizonte a cor vai para color.",
+          "from": 312,
+          "to": 392,
+          "elevation": -8,
+          "color": "#B49A8A"
+        }
       },
       "light": {
         "color": "#AEB4C2",

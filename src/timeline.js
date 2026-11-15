@@ -117,11 +117,32 @@ export class Timeline {
     const i = this.phaseIndex(t), p = this.phases[i];
     const shown = JSON.stringify(o.astroDir) === JSON.stringify(p.params.astroDir) && o.astroSize === p.params.astroSize ? p : this.phases[i - 1];
     const a = shown?.astro;
-    if (!a || !(a.appear > 0 || a.vanish > 0)) return o;
-    let env = 1;
-    if (a.appear > 0) env *= smooth(shown.start, shown.start + a.appear, t);
-    if (a.vanish > 0) env *= 1 - smooth(shown.end - a.vanish, shown.end, t);
-    return { ...o, astroFade: (o.astroFade ?? 1) * env };
+    if (!a) return o;
+    let r = o;
+    if (a.appear > 0 || a.vanish > 0) {
+      let env = 1;
+      if (a.appear > 0) env *= smooth(shown.start, shown.start + a.appear, t);
+      if (a.vanish > 0) env *= 1 - smooth(shown.end - a.vanish, shown.end, t);
+      r = { ...r, astroFade: (r.astroFade ?? 1) * env };
+    }
+    // Ocaso (astro.set): o astro desce devagar até abaixo do horizonte, como um pôr do sol, entre set.from e
+    // set.to (s), até set.elevation (graus); o segundo astro desce o mesmo. Perto do horizonte a cor vai para
+    // set.color, se houver.
+    if (a.set) {
+      const s = a.set, f0 = s.from ?? shown.start, f1 = s.to ?? shown.end;
+      // Arranca devagar e depois desce a velocidade constante, como um astro a sério.
+      const l = Math.min(1, Math.max(0, (t - f0) / (f1 - f0))), x = (l < 0.25 ? 2 * l * l : l - 0.125) / 0.875;
+      const e0 = a.elevation ?? 20, e = lerp(e0, s.elevation ?? -10, x), de = e - e0;
+      r = { ...r, astroDir: direction(a.azimuth ?? 0, e) };
+      // A luz da lua desce com ela (sombras mais compridas), sem passar abaixo de 3°.
+      if (shown === p && t > (s.from ?? p.start) && p.light && Math.abs((p.light.azimuth ?? 0) - (a.azimuth ?? 0)) < 1) r.lightDir = direction(p.light.azimuth, Math.max(3, p.light.elevation + de));
+      if (a.second) r.astroSecondDir = direction(a.second.azimuth ?? 0, (a.second.elevation ?? 30) + de);
+      if (s.color) {
+        const w = 1 - smooth(-2, s.warmFrom ?? 12, e), c = hexLinear(s.color);
+        r.astroColor = r.astroColor.map((v, k) => lerp(v, c[k], w));
+      }
+    }
+    return r;
   }
   blended(t) {
     const i = this.phaseIndex(t), p = this.phases[i], n = this.phases[i + 1];
