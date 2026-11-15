@@ -87,6 +87,7 @@ Medido em `tests/play.mjs`, por vista: 14 a 35 desenhos e ~135 a 162 mil triâng
 | Ficheiro | O que faz |
 | --- | --- |
 | `src/scenes/cometas.js` | cometas distantes da Quebra (cabeleira e caudas difusas na esfera do céu, quase parados); posições, deriva e tempos em `comets` da fase no `timeline.json` |
+| `src/scenes/cupula.js` | malha de luz na abóbada no fim da Quebra (anéis, escamas e linhas radiais centrados na lua, só em shader); tempos e densidade em `dome` da fase no `timeline.json` |
 | `src/main.js` | carregamento, ciclo de frames (desktop e WebXR), teclas |
 | `src/timeline.js` | lê o `timeline.json`, fase atual, parâmetros misturados, distância do dolly |
 | `src/audio.js` | faixa, relógio, análise dos graves, `BeatClock` (onBeat), notas do olhar |

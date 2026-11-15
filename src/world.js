@@ -10,6 +10,7 @@ import { PortalScene } from './scenes/portal.js';
 import { GreyboxScene, DebugCubes } from './scenes/greybox.js';
 import { MonolithField } from './scenes/monolitos.js';
 import { Comets } from './scenes/cometas.js';
+import { Dome } from './scenes/cupula.js';
 import { F, P } from './gaze.js';
 
 export class World {
@@ -28,7 +29,8 @@ export class World {
     this.greybox = new GreyboxScene(ctx);
     this.monolitos = new MonolithField(ctx);
     this.cometas = new Comets(ctx);
-    this.scenes = [this.portal, this.monolitos, this.greybox, this.cometas];
+    this.cupula = new Dome(ctx);
+    this.scenes = [this.portal, this.monolitos, this.greybox, this.cometas, this.cupula];
     this.scene.add(this.sky.mesh, this.terrain.group, this.atmosphere.group, this.sparks.mesh, ...this.scenes.map((s) => s.group));
     this.debug = debugCubes ? new DebugCubes(ctx) : null;
   }
