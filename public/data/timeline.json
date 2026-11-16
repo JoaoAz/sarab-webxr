@@ -462,10 +462,12 @@
       "sparks": 0.5,
       "sparkColor": "#FFB070",
       "levitate": {
-        "_comentario": "As pedras (grandes e pequenas) começam a levitar em from (s), com a lua a pôr-se: arrancam devagar durante ramp s e depois sobem a velocidade constante, cada uma à sua. speed multiplica todas as velocidades.",
+        "_comentario": "As pedras (grandes e pequenas) começam a levitar em from (s), com a lua a pôr-se: arrancam devagar durante ramp s e depois vão abrandando até à sua altura, a rodar devagar. height: altura média a que sobem (m; cada pedra entre ~0,6× e 1,2×); rise: quanto demoram a subir (s; aos 2× rise já subiram ~86%); spin: rotação lenta (×, 0 = sem rotação).",
         "from": 312,
         "ramp": 20,
-        "speed": 1
+        "height": 15,
+        "rise": 30,
+        "spin": 1
       }
     },
     {

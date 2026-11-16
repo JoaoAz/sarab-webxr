@@ -64,7 +64,8 @@ export class World {
     // arrancando suavemente (ramp s) e depois a velocidade constante; cada pedra tem a sua velocidade.
     if (this.levitate) {
       const e = Math.max(0, f.t - this.levitate.from), r = this.levitate.ramp ?? 20;
-      s.uLevitate.value = (e < r ? e * e / (2 * r) : e - r / 2) * (this.levitate.speed ?? 1);
+      s.uLevitate.value = e < r ? e * e / (2 * r) : e - r / 2;
+      s.uLevitateCfg.value.set(this.levitate.height ?? 15, this.levitate.rise ?? 30, this.levitate.spin ?? 1);
     }
     s.uCameraPos.value.copy(f.camera);
     s.uLightDir.value.set(...p.lightDir);
