@@ -460,7 +460,13 @@
       },
       "exposure": 1.0,
       "sparks": 0.5,
-      "sparkColor": "#FFB070"
+      "sparkColor": "#FFB070",
+      "levitate": {
+        "_comentario": "As pedras (grandes e pequenas) começam a levitar em from (s), com a lua a pôr-se: arrancam devagar durante ramp s e depois sobem a velocidade constante, cada uma à sua. speed multiplica todas as velocidades.",
+        "from": 312,
+        "ramp": 20,
+        "speed": 1
+      }
     },
     {
       "id": "amanhecer",

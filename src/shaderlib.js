@@ -23,6 +23,7 @@ export function makeShared() {
     uNoise: { value: noiseTexture() },         // rede de valores ao acaso para o ruído barato (TNOISE)
     uBeat: { value: 0 },                       // pulso visual (0..1, < 3 Hz)
     uBass: { value: 0 },                       // nível atual dos graves (0..1)
+    uLevitate: { value: 0 },                   // levitação das pedras: segundos «efetivos» desde o início (0 = no chão)
     u_point: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     u_respond: { value: Array.from({ length: 17 }, () => new THREE.Vector4()) },
     u_trail: { value: Array.from({ length: 13 }, () => new THREE.Vector4()) },

@@ -158,7 +158,7 @@ const SCATTER_VERT = /* glsl */ `
 ${NOISE}
 ${DUNES}
 attribute vec4 aInst;    // x, z, semente, escala
-uniform float uRealTime; uniform float uSway;
+uniform float uRealTime; uniform float uSway; uniform float uTime; uniform float uLevitate;
 varying vec3 vWorld; varying vec3 vNormal; varying float vSeed; varying float vHeight;
 void main() {
   float s = aInst.w, a = aInst.z * 6.2831853;
@@ -169,7 +169,22 @@ void main() {
   p.x += sway; p.z += sway * 0.5;
   p.xz = r * p.xz;
   vec3 nrm = normal; nrm.xz = r * nrm.xz;
-  float h = duneHeight(aInst.xy);
+  // Levitação: sem a gravidade, cada pedra sobe à sua velocidade, rodando devagar sobre si e a ondular.
+  float lift = 0.0;
+  if (uSway < 0.5 && uLevitate > 0.0) {
+    float sd = fract(aInst.z * 7.31 + 0.17);
+    lift = uLevitate * (0.012 + 0.04 * sd);
+    float wob = min(1.0, uLevitate / 12.0);
+    lift += wob * 0.06 * sin(uTime * (0.35 + 0.3 * sd) + aInst.z * 40.0);
+    vec3 ax = normalize(vec3(sin(aInst.z * 91.0), 0.6, cos(aInst.z * 53.0)));
+    float ang = uLevitate * (0.004 + 0.012 * sd) * (sd < 0.5 ? -1.0 : 1.0);
+    float c = cos(ang), sn = sin(ang);
+    vec3 cen = vec3(0.0, 0.25 * s, 0.0);
+    vec3 q = p - cen;
+    p = cen + q * c + cross(ax, q) * sn + ax * dot(ax, q) * (1.0 - c);
+    nrm = nrm * c + cross(ax, nrm) * sn + ax * dot(ax, nrm) * (1.0 - c);
+  }
+  float h = duneHeight(aInst.xy) + lift;
   vWorld = vec3(aInst.x + p.x, h + p.y, aInst.y + p.z);
   vNormal = nrm; vSeed = aInst.z; vHeight = position.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);

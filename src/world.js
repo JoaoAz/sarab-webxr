@@ -25,6 +25,7 @@ export class World {
     // Vento das partículas: a direção vira em cada ataque dos graves, a velocidade e a densidade seguem o nível.
     this.wind = { angle: 0.33, target: 0.33, kick: 0, speed: 1, density: 1, side: 1 };
     const ctx = { shared: this.shared, timeline };
+    this.levitate = timeline.phases.find((p) => p.levitate)?.levitate || null;
     this.portal = new PortalScene(ctx);
     this.greybox = new GreyboxScene(ctx);
     this.monolitos = new MonolithField(ctx);
@@ -59,6 +60,12 @@ export class World {
     const p = this.timeline.params(f.t), phase = this.timeline.phase(f.t);
     const s = this.shared;
     s.uTime.value = f.t; s.uRealTime.value = f.realTime;
+    // Levitação (fase com «levitate» no timeline.json): a partir de levitate.from as pedras sobem devagar,
+    // arrancando suavemente (ramp s) e depois a velocidade constante; cada pedra tem a sua velocidade.
+    if (this.levitate) {
+      const e = Math.max(0, f.t - this.levitate.from), r = this.levitate.ramp ?? 20;
+      s.uLevitate.value = (e < r ? e * e / (2 * r) : e - r / 2) * (this.levitate.speed ?? 1);
+    }
     s.uCameraPos.value.copy(f.camera);
     s.uLightDir.value.set(...p.lightDir);
     s.uLightColor.value.setRGB(...p.lightColor).multiplyScalar(p.lightIntensity);

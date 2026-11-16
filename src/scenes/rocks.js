@@ -9,11 +9,26 @@ import { duneHeight } from '../dunes.js';
 
 const VERT = /* glsl */ `
 varying vec3 vWorld; varying vec3 vNormal; varying vec2 vUv; varying float vBase; varying float vSize;
+uniform float uLevitate; uniform float uTime;
 void main() {
   mat4 m = modelMatrix * instanceMatrix;
   vec4 w = m * vec4(position, 1.0);
-  vWorld = w.xyz; vNormal = normalize(mat3(m) * normal); vUv = uv;
-  vBase = m[3].y; vSize = length(m[1].xyz);
+  vec3 nw = mat3(m) * normal;
+  vec3 base = m[3].xyz;
+  float lift = 0.0;
+  // Levitação: a rocha inteira sobe devagar, cada uma à sua velocidade, inclinando-se uns poucos graus.
+  if (uLevitate > 0.0) {
+    float sd = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
+    lift = uLevitate * (0.035 + 0.09 * sd) + min(1.0, uLevitate / 15.0) * 0.4 * sin(uTime * (0.12 + 0.1 * sd) + sd * 30.0);
+    float a = sd * 40.0, ang = min(0.09, uLevitate * 0.0008) * (sd < 0.5 ? -1.0 : 1.0);
+    vec3 ax = vec3(cos(a), 0.0, sin(a));
+    float c = cos(ang), sn = sin(ang);
+    vec3 q = w.xyz - base;
+    w.xyz = base + q * c + cross(ax, q) * sn + ax * dot(ax, q) * (1.0 - c) + vec3(0.0, lift, 0.0);
+    nw = nw * c + cross(ax, nw) * sn + ax * dot(ax, nw) * (1.0 - c);
+  }
+  vWorld = w.xyz; vNormal = normalize(nw); vUv = uv;
+  vBase = base.y + lift; vSize = length(m[1].xyz);
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = /* glsl */ `
