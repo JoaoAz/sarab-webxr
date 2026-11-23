@@ -21,7 +21,7 @@
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; background: #05070c; color: var(--ink); font: 15px/1.45 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
-    canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none; }
     [hidden] { display: none !important; }
     button { font: inherit; }
     em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: 0; }
@@ -165,7 +165,7 @@
         <div class="item fade" style="--d:3">
           <span class="num">01</span>
           <h3>Look</h3>
-          <p>The camera moves forward on its own. On desktop, click the screen to lock the mouse and look around; <kbd>Esc</kbd> releases it.</p>
+          <p>The camera moves forward on its own. On desktop, click the screen to lock the mouse and look around; <kbd>Esc</kbd> releases it. On a phone or tablet, drag with your finger.</p>
         </div>
         <div class="item fade" style="--d:4">
           <span class="num">02</span>

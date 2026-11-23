@@ -252,13 +252,34 @@ renderer.setAnimationLoop((time, xrFrame) => {
 
 // ---- interação ----
 const SENSITIVITY = 0.0022;
+const PITCH_MAX = 80 * Math.PI / 180;
+function turn(dx, dy) {
+  rig.look.yaw -= dx;
+  rig.look.pitch = Math.min(Math.max(rig.look.pitch - dy, -PITCH_MAX), PITCH_MAX);
+  if (dx || dy) gaze?.moved(performance.now() / 1000);
+}
 document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas || !rig) return;
-  rig.look.yaw -= e.movementX * SENSITIVITY;
-  rig.look.pitch = Math.min(Math.max(rig.look.pitch - e.movementY * SENSITIVITY, -80 * Math.PI / 180), 80 * Math.PI / 180);
-  if (e.movementX || e.movementY) gaze?.moved(performance.now() / 1000);
+  turn(e.movementX * SENSITIVITY, e.movementY * SENSITIVITY);
 });
-const lockPointer = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* sem pointer lock */ } };
+// Ecrãs táteis (telemóvel, tablet): arrastar o dedo puxa a paisagem, como numa foto 360°. Sem pointer lock.
+const TOUCH_SENSITIVITY = 0.0045;
+let drag = null;
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' || !started || ended || drag) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  canvas.setPointerCapture?.(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id || !rig) return;
+  turn(-(e.clientX - drag.x) * TOUCH_SENSITIVITY, -(e.clientY - drag.y) * TOUCH_SENSITIVITY);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+const coarse = matchMedia('(pointer: coarse)').matches;
+const lockPointer = () => { if (coarse) return; try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* sem pointer lock */ } };
 document.addEventListener('pointerlockchange', () => { $('lock').hidden = document.pointerLockElement === canvas || !started || ended || !!xr?.session; });
 canvas.addEventListener('click', () => { if (started && !ended) lockPointer(); });
 $('lock').addEventListener('click', lockPointer);
