@@ -5,7 +5,7 @@
 // monumentais (MONUMENTS). Nenhuma se sobrepõe a outra.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NOISE, FOG, LIGHTING, BUMP, ROCK } from '../shaderlib.js';
+import { NOISE, FOG, LIGHTING, BUMP, ROCK, TUBE_COMMON, GRADE, GRADE_END } from '../shaderlib.js';
 import { duneHeight } from '../dunes.js';
 import { noise3 } from './portal.js';
 import { loadScanRocks, ScanRocks } from './rocks.js';
@@ -31,8 +31,11 @@ ${FOG}
 ${LIGHTING}
 ${BUMP}
 ${ROCK}
+${TUBE_COMMON}
+${GRADE}
 varying vec3 vWorld; varying vec3 vNormal; varying float vId; varying float vBase; varying float vKind; varying vec3 vLocal;
 void main() {
+  if (ghostDiscard(true)) discard;
   vec3 n = normalize(vNormal);
   vec3 V = normalize(uCameraPos - vWorld);
   float hue = fract(sin(vId * 12.9898) * 43758.5453);
@@ -80,9 +83,8 @@ void main() {
   vec3 H = normalize(uLightDir + V);
   col += uLightColor * pow(max(dot(nn, H), 0.0), 24.0) * spec * (1.0 - rs.cavity);
   col += uAmbientSky * pow(1.0 - max(dot(nn, V), 0.0), 4.0) * spec * 0.5;
-  gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  gl_FragColor = vec4(glitchColour(applyFog(col, vWorld), vWorld), 1.0);
+  ${GRADE_END}
 }`;
 
 // --- Geometria -------------------------------------------------------------------------------------------
@@ -220,14 +222,15 @@ const MONUMENTS = [
 ];
 
 export class MonolithField {
-  constructor({ shared, timeline }) {
+  constructor({ shared, timeline, assets = './' }) {
     this.timeline = timeline;
     this.phase = timeline.byId('monolitos');
     this.group = new THREE.Group();
     let seed = 90210;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const at = (t) => -timeline.travelled(t);
-    const CLEAR = 24;                           // nada a menos de 38 m do caminho: vê-se a forma, não a textura
+    let CLEAR = 24;
+    const kFarClear = 75, kFarMonument = 1.8;
     const placed = [];
     const free = (x, z, r) => {
       if (Math.abs(x) - r < CLEAR) return false;
@@ -296,12 +299,14 @@ export class MonolithField {
       const cfg = MIX[ph.id];
       if (!cfg) continue;
       const z0 = at(ph.start + (ph.id === 'monolitos' ? 0.5 : 0)), z1 = at(ph.end);
+      CLEAR = ph.id === 'monolitos' ? kFarClear : 24;
       const len = z0 - z1, want = Math.round(len / 100 * cfg.dens);
       const entries = Object.entries(cfg.w), total = entries.reduce((s, [, w]) => s + w, 0);
       for (const [p, frac, x, type, size] of MONUMENTS) if (p === ph.id) {
         const z = z0 - frac * len;
-        placed.push({ x, z, r: size * footprint[type] });  // os monumentais já estão bem longe
-        make(type, x, z, size, false, true);
+        const mx = x * (ph.id === 'monolitos' ? kFarMonument : 1);
+        placed.push({ x: mx, z, r: size * footprint[type] });
+        make(type, mx, z, size, false, true);
       }
       let made = 0;
       for (let tries = 0; made < want && tries < want * 30; ++tries) {
@@ -328,7 +333,7 @@ export class MonolithField {
     if (monuments.length) this.procedural.push(mesh(monuments));
     // Se houver rochas digitalizadas (tools/fetch-rocks.mjs), substituem as formações geradas, nos mesmos sítios.
     this.scan = null;
-    this.scanReady = loadScanRocks().then((rocks) => {
+    this.scanReady = loadScanRocks(assets + 'models/rocks/').then((rocks) => {
       if (!rocks) return false;
       this.scan = new ScanRocks(shared, rocks, placements);
       this.group.add(this.scan.group);
@@ -347,6 +352,6 @@ export class MonolithField {
   update({ cameraZ }) {
     this.cameraZ = cameraZ;
     this.scan?.update(cameraZ);
-    for (const c of this.chunks) c.mesh.visible = c.zMax > cameraZ - 700 && c.zMin < cameraZ + 300;
+    for (const c of this.chunks) c.mesh.visible = c.zMax > cameraZ - 1400 && c.zMin < cameraZ + 500;
   }
 }

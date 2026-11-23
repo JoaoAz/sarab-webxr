@@ -2,7 +2,7 @@
 // Cada uma nasce perto do chão, sobe e é arrastada pelo vento com remoinhos, tremeluz e apaga-se; reacendem
 // um pouco com os graves. Caixa que acompanha a câmara, aditivas, sem pós-processamento.
 import * as THREE from 'three';
-import { NOISE, DUNES, FOG } from './shaderlib.js';
+import { NOISE, DUNES, FOG, TUBE_COMMON, GRADE, GRADE_END } from './shaderlib.js';
 
 const COUNT = 900;
 const VERT = /* glsl */ `
@@ -42,9 +42,12 @@ void main() {
 }`;
 const FRAG = /* glsl */ `
 ${FOG}
+${TUBE_COMMON}
+${GRADE}
 uniform vec3 uSparkColor;
 varying float vAlpha; varying float vHeat; varying vec3 vWorld;
 void main() {
+  if (ghostDiscard(true)) discard;
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r = dot(c, c);
   if (r > 1.0 || vAlpha <= 0.003) discard;
@@ -53,8 +56,7 @@ void main() {
   vec3 col = mix(uSparkColor * vec3(1.0, 0.45, 0.2), uSparkColor * vec3(1.2, 1.0, 0.8), vHeat) * 3.0;
   float fogKeep = clamp(1.0 - length(applyFog(vec3(1.0), vWorld) - vec3(1.0)), 0.2, 1.0);
   gl_FragColor = vec4(col * core * vAlpha * fogKeep, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  ${GRADE_END}
 }`;
 
 export class Sparks {

@@ -2,7 +2,7 @@
 // nunca PointsMaterial, pela lição ANGLE do cubo-webxr). A poeira também faz as rajadas de areia que se
 // levantam onde se olha (famílias areia e monólitos, propriedade levitate) e a areia que cai na Quebra.
 import * as THREE from 'three';
-import { NOISE, TNOISE, DUNES, FOG, GAZE, LIGHTING, FAMILY_DEFINES } from './shaderlib.js';
+import { NOISE, TNOISE, DUNES, FOG, GAZE, LIGHTING, FAMILY_DEFINES, TUBE_COMMON, GRADE, GRADE_END } from './shaderlib.js';
 
 const MIST_VERT = /* glsl */ `
 ${NOISE}
@@ -22,11 +22,16 @@ ${FAMILY_DEFINES}
 ${FOG}
 ${GAZE}
 ${LIGHTING}
-uniform vec3 uMistColor; uniform float uOpacity; uniform float uRealTime; uniform float uLayerSeed;
+${TUBE_COMMON}
+${GRADE}
+uniform vec3 uMistColor; uniform float uOpacity; uniform float uRealTime; uniform float uLayerSeed; uniform float uLayer;
 varying vec3 vWorld;
 void main() {
+  if (ghostDiscard(true)) discard;
   float dist = length(vWorld - uCameraPos);
   float fade = smoothstep(1.5, 9.0, dist) * (1.0 - smoothstep(90.0, 160.0, dist));
+  // A bruma assenta nas zonas baixas: nas encostas e cristas desaparece (sem duna fantasma).
+  fade *= 1.0 - smoothstep(1.2, 5.0, vWorld.y - uLayer);
   // Onde a bruma não se vê (muito perto, muito longe, ou já tudo nevoeiro) não se calcula.
   if (uOpacity * fade < 0.004 || fogAmount(vWorld) > 0.99) discard;
   vec2 wind = vec2(0.9, 0.25) * uRealTime;
@@ -39,10 +44,9 @@ void main() {
   float glow = (respond(FAM_BRUMA, PR_LIGHT) + respond(FAM_BRUMA, PR_WIDEN)) * touch;
   float a = uOpacity * d * fade * (1.0 - 0.85 * part);
   vec3 col = uMistColor * (uAmbientSky * 1.4 + uLightColor * 0.45) * (1.0 + 0.6 * glow);
-  col = applyFog(col, vWorld);
+  col = glitchColour(applyFog(col, vWorld), vWorld);
   gl_FragColor = vec4(col, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  ${GRADE_END}
 }`;
 
 const DUST_VERT = /* glsl */ `
@@ -84,17 +88,19 @@ void main() {
 const DUST_FRAG = /* glsl */ `
 ${FOG}
 ${LIGHTING}
+${TUBE_COMMON}
+${GRADE}
 uniform vec3 uDustColor;
 varying float vAlpha; varying vec3 vWorld;
 void main() {
+  if (ghostDiscard(true)) discard;
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r = dot(c, c);
   if (r > 1.0 || vAlpha <= 0.002) discard;
   float a = vAlpha * (1.0 - r) * 0.55;
   vec3 col = applyFog(uDustColor * (uLightColor * 0.8 + uAmbientSky * 0.8), vWorld);
   gl_FragColor = vec4(col, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  ${GRADE_END}
 }`;
 
 export class Atmosphere {

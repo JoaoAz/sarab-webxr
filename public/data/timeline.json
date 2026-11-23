@@ -1,35 +1,214 @@
 {
-  "_comentario": "Cronologia da Sarāb. Tempos em segundos da faixa. Mudar aqui não precisa de recompilar: basta recarregar a página. Cores em hexadecimal sRGB; direções dos astros em graus (azimute 0 = em frente, positivo à direita; elevação acima do horizonte).",
-  "duration": 420,
+  "_comentario": "Cronologia da Sarāb. Tempos em segundos da faixa. Mudar aqui não precisa de recompilar: basta voltar a abrir. Cores em hexadecimal sRGB; direções dos astros em graus (azimute 0 = em frente, positivo à direita; elevação acima do horizonte).",
+  "duration": 520,
   "bpm": 136,
   "beatsPerBar": 4,
+  "suction": {
+    "_comentario": "No início a poeira e as centelhas correm devagar para o portal, como aspiradas. from/to: segundos (acaba na travessia); strength: 0 desliga, 1 é cerca de 1 m/s.",
+    "from": 0,
+    "to": 105,
+    "strength": 2.0
+  },
+  "footCloud": {
+    "_comentario": "Nuvem condensada aos pés, para a viagem parecer feita sobre uma nuvem que flutua. opacity: 0 desliga; radius e thickness em metros; keys: [tempo, multiplicador da opacidade] ao longo da faixa (sem keys, sempre).",
+    "opacity": 0.9,
+    "radius": 6.0,
+    "thickness": 0.5,
+    "keys": [[0, 1], [414, 1], [421, 0]]
+  },
+  "grade": {
+    "_comentario": "Tom da imagem toda ao longo da faixa. keys: [tempo s, preto e branco 0..1, contraste 0..1, vermelho 0..1], com passagem suave entre chaves. 04:00–04:58: preto e branco em alto contraste enquanto a malha de luz está à volta da lua; a partir de 05:12, com a lua a pousar e as pedras a subir, tons de vermelho até ao amanhecer.",
+    "keys": [
+      [0, 0, 0, 0],
+      [240, 0, 0, 0],
+      [248, 1, 0.85, 0],
+      [290, 1, 0.85, 0],
+      [302, 0, 0, 0],
+      [312, 0, 0, 0],
+      [328, 0, 0.2, 0.8],
+      [388, 0, 0.2, 0.8],
+      [402, 0, 0, 0]
+    ]
+  },
+  "tube": {
+    "_comentario": "Final: o deserto era uma simulação do túnel tecnológico que sempre esteve lá, à volta do caminho. A simulação falha no material e no som (sem blocos nem pixéis), concentrada em ~10 s, até só ficar o túnel. Tempos em segundos da faixa. radius: raio do túnel (m). freezeFrom: a física congela (vento, poeira, centelhas e pedras param). colourFrom/colourFull: o deserto perde a cor e fica cinzento frio. detuneFrom: a música, o vento e a areia começam a desafinar (até shrinkTo). takeover: daí em diante a música e a batida são tocadas pela camada «tubo». dropouts: [início, duração] das falhas: o túnel sobrepõe-se e toma o lugar do deserto (attack + attackPerSecond × duração, s), fica a duração e devolve-o (release + releasePerSecond × duração); as mais curtas do que fullAt ficam a meio. ghost/ghostLead: antes de cada falha, durante ghostLead segundos, o túnel aparece sobreposto (0 a 1). invert: quanto tempo (s) as cores do deserto ficam em negativo antes de cada falha (depois some-se de repente). shrinkFrom/shrinkTo: no fim o túnel toma conta de tudo. systemsFrom/systemsFull: as luzes da máquina acendem. lift: subida da pessoa (0 = nivelada). Se mudar tempos, voltar a gerar o som: tools/music/tubo.py.",
+    "radius": 900,
+    "freezeFrom": 404,
+    "colourFrom": 408,
+    "colourFull": 420,
+    "fullAt": 0.35,
+    "ghost": 0.35,
+    "ghostLead": 0.8,
+    "invert": 0.35,
+    "attack": 0.03,
+    "attackPerSecond": 0.0,
+    "release": 0.06,
+    "releasePerSecond": 0.05,
+    "detuneFrom": 404,
+    "takeover": 402,
+    "dropouts": [[412, 0.12], [413.8, 0.3], [415, 0.08], [416.2, 0.5], [417.4, 0.2], [418.2, 0.8], [419.5, 0.3], [420.2, 1.2]],
+    "shrinkFrom": 421,
+    "shrinkTo": 422,
+    "systemsFrom": 400,
+    "systemsFull": 402,
+    "lift": 0
+  },
   "camera": {
     "eyeHeight": 1.6,
-    "speedKeys": [
-      [
-        0,
-        3.0
-      ],
-      [
-        388,
-        3.0
-      ],
-      [
-        412,
-        0.4
-      ],
-      [
-        420,
-        0.0
-      ]
-    ]
+    "speedKeys": [[0, 3.0], [388, 3.0], [412, 0.4], [520, 0.4]]
   },
   "audio": {
     "track": "audio/sarab.wav",
     "bassLowHz": 35,
     "bassHighHz": 120,
     "windowMs": 10,
-    "minGapSeconds": 0.28
+    "minGapSeconds": 0.28,
+    "_comentario": "sampleRate: frequência do motor de som. layers: as camadas da música, separadas da faixa (como no Prismatic Pontos) e sincronizadas à amostra; somadas com o mesmo gain dão a faixa original. «musica» é tudo menos a bateria; «batida» é um tambor de moldura tocado à mão em cada pancada do bombo original (tools/music/tambor.py); o gain dela decide a presença. Os ficheiros estão a 70% (margem), por isso na «musica» gain 1.43 é o nível original. keys: [[tempo, volume], ...] ao longo da faixa (a batida só entra no portal). «tubo» é o som do final (tools/music/tubo.py): a partir de tube.takeover toca ela a música e a batida, desafinadas e cortadas nos apagões da simulação, e depois o som do túnel; está a 70% como as outras. Sem layers, toca audio.track (ou a faixa provisória).",
+    "sampleRate": 48000,
+    "layers": [
+      {
+        "id": "musica",
+        "file": "audio/sarab-resto.ogg",
+        "gain": 1.43,
+        "keys": [[0, 1], [402, 1], [402.01, 0]]
+      },
+      {
+        "id": "batida",
+        "file": "audio/sarab-batida.ogg",
+        "gain": 1.2,
+        "keys": [[0, 0], [103, 0], [107, 1], [402, 1], [402.01, 0]]
+      },
+      { "id": "tubo", "file": "audio/sarab-tubo.ogg", "gain": 1.43 }
+    ],
+    "_comentario_espaco": "sources: fontes com lugar no espaço (HRTF), geradas pela app. synth.type: wind (vento), drone (zumbido grave), shimmer (brilho), rumble (ronco de pedra); freq em Hz, mod e rate a força e a velocidade das variações. keys: [tempo s, volume 0..1] ao longo da faixa; gain: volume geral da fonte. anchor: «ouvinte» (position em metros à volta da pessoa, viaja com ela; orbit roda-a em graus/s), «mundo» (position é onde a fonte está quando a pessoa passa aos at segundos; x direita, y cima, z negativo em frente) ou «astro» (vem da direção do astro da fase). minDistance: até onde soa com o volume inteiro (m), depois cai com a distância; reverb: quanto vai para a reverberação. events: o mesmo, mas com princípio e fim (t, attack, hold, release em s). A reverberação de cada fase está em phases[].reverb (decay s, damp 0 brilhante a 1 abafada, wet, music = quanto da música lá entra). As camadas (layers) também aceitam anchor e position para ficarem no espaço.",
+    "sources": [
+      {
+        "id": "vento",
+        "synth": { "type": "wind", "freq": 360, "q": 1.3, "mod": 0.7, "rate": 0.09 },
+        "anchor": "ouvinte",
+        "position": [-16, 3, -9],
+        "orbit": 1.2,
+        "minDistance": 20,
+        "gain": 0.16,
+        "reverb": 0.25,
+        "keys": [[0, 0], [4, 1], [58, 0.8], [105, 0.55], [170, 0.9], [222, 0.4], [262, 0.7], [300, 0.55], [390, 0.85], [403, 0.7], [420.5, 0.6], [422, 0]]
+      },
+      {
+        "id": "areia",
+        "synth": { "type": "wind", "freq": 2600, "q": 0.8, "mod": 0.9, "rate": 0.23 },
+        "anchor": "ouvinte",
+        "position": [5, 0.2, -3],
+        "orbit": -2.0,
+        "minDistance": 6,
+        "gain": 0.035,
+        "reverb": 0.1,
+        "keys": [[0, 0], [8, 0.7], [60, 0.5], [105, 0.3], [170, 1], [220, 0.3], [300, 0.5], [390, 0.9], [403, 0.7], [420.5, 0.6], [422, 0]]
+      },
+      {
+        "id": "portal",
+        "synth": { "type": "drone", "freq": 46, "mod": 0.8, "rate": 0.07 },
+        "anchor": "mundo",
+        "at": 105,
+        "position": [0, 5, 0],
+        "minDistance": 14,
+        "gain": 0.5,
+        "reverb": 0.6,
+        "keys": [[60, 0], [72, 0.5], [100, 1], [105, 1], [112, 0]]
+      },
+      {
+        "id": "dunas-esq",
+        "synth": {
+          "type": "drone",
+          "freq": 72,
+          "mod": 0.9,
+          "rate": 0.05,
+          "partials": [1, 1.5, 2.02, 3.01]
+        },
+        "anchor": "mundo",
+        "at": 188,
+        "position": [-55, 5, 0],
+        "minDistance": 35,
+        "gain": 0.36,
+        "reverb": 0.7,
+        "keys": [[166, 0], [176, 1], [210, 1], [224, 0]]
+      },
+      {
+        "id": "dunas-dir",
+        "synth": {
+          "type": "drone",
+          "freq": 81,
+          "mod": 0.9,
+          "rate": 0.04,
+          "partials": [1, 1.49, 2.0, 2.98]
+        },
+        "anchor": "mundo",
+        "at": 206,
+        "position": [60, 6, 0],
+        "minDistance": 35,
+        "gain": 0.36,
+        "reverb": 0.7,
+        "keys": [[172, 0], [184, 1], [214, 1], [226, 0]]
+      },
+      {
+        "id": "cupula",
+        "synth": { "type": "shimmer", "freq": 1480, "mod": 0.9, "rate": 0.13 },
+        "anchor": "astro",
+        "gain": 0.05,
+        "reverb": 1.2,
+        "keys": [[240, 0], [257, 1], [261, 1], [292, 0.35], [298, 0]]
+      },
+      {
+        "id": "pedras-esq",
+        "synth": { "type": "rumble", "freq": 52, "mod": 0.8, "rate": 0.06 },
+        "anchor": "mundo",
+        "at": 335,
+        "position": [-26, 7, 0],
+        "minDistance": 22,
+        "gain": 0.42,
+        "reverb": 0.6,
+        "keys": [[312, 0], [332, 1], [372, 0.5], [388, 0.3], [396, 0]]
+      },
+      {
+        "id": "pedras-dir",
+        "synth": { "type": "rumble", "freq": 43, "mod": 0.8, "rate": 0.045 },
+        "anchor": "mundo",
+        "at": 352,
+        "position": [30, 9, 0],
+        "minDistance": 22,
+        "gain": 0.42,
+        "reverb": 0.6,
+        "keys": [[316, 0], [338, 1], [372, 0.5], [388, 0.3], [396, 0]]
+      }
+    ],
+    "events": [
+      {
+        "id": "travessia",
+        "t": 102.5,
+        "attack": 2.5,
+        "hold": 0.5,
+        "release": 7,
+        "synth": { "type": "wind", "freq": 240, "q": 2.2, "mod": 1.2, "rate": 0.5 },
+        "anchor": "mundo",
+        "at": 105,
+        "position": [0, 3, 0],
+        "minDistance": 30,
+        "gain": 0.4,
+        "reverb": 0.9
+      },
+      {
+        "id": "levantar",
+        "t": 312,
+        "attack": 6,
+        "hold": 2,
+        "release": 14,
+        "synth": { "type": "rumble", "freq": 34, "mod": 1.0, "rate": 0.2 },
+        "anchor": "ouvinte",
+        "position": [0, -2, -12],
+        "minDistance": 14,
+        "gain": 0.5,
+        "reverb": 0.8
+      }
+    ]
   },
   "phases": [
     {
@@ -37,287 +216,92 @@
       "name": "Limiar",
       "start": 0,
       "end": 60,
-      "transition": {
-        "type": "blend",
-        "seconds": 6
-      },
-      "sky": {
-        "zenith": "#05080F",
-        "horizon": "#22324A",
-        "glow": "#3B4A5A",
-        "glowHeight": 0.16,
-        "stars": 1.0
-      },
-      "astro": {
-        "kind": "moon",
-        "azimuth": -8,
-        "elevation": 34,
-        "size": 3.2,
-        "color": "#E8EEF6",
-        "halo": 0.5,
-        "veil": 0.35
-      },
-      "light": {
-        "color": "#9DB3D6",
-        "intensity": 0.85,
-        "azimuth": -8,
-        "elevation": 34
-      },
-      "ambient": {
-        "sky": "#1A2638",
-        "ground": "#0A0D14",
-        "intensity": 0.55
-      },
-      "fog": {
-        "color": "#1E2B40",
-        "density": 0.016,
-        "heightFalloff": 0.045
-      },
-      "sand": {
-        "color": "#5F6E86",
-        "ripple": 1.0,
-        "glint": 1.0
-      },
-      "mist": {
-        "color": "#3A4C66",
-        "opacity": 0.38
-      },
-      "dust": {
-        "color": "#9FB2CF",
-        "amount": 0.25
-      },
+      "transition": { "type": "blend", "seconds": 6 },
+      "sky": { "zenith": "#05080F", "horizon": "#22324A", "glow": "#3B4A5A", "glowHeight": 0.16, "stars": 1.0 },
+      "astro": { "kind": "moon", "azimuth": -8, "elevation": 34, "size": 3.2, "color": "#E8EEF6", "halo": 0.5, "veil": 0.35 },
+      "light": { "color": "#9DB3D6", "intensity": 0.85, "azimuth": -8, "elevation": 34 },
+      "ambient": { "sky": "#1A2638", "ground": "#0A0D14", "intensity": 0.55 },
+      "fog": { "color": "#1E2B40", "density": 0.016, "heightFalloff": 0.045 },
+      "sand": { "color": "#5F6E86", "ripple": 1.0, "glint": 1.0 },
+      "mist": { "color": "#3A4C66", "opacity": 0.38 },
+      "dust": { "color": "#9FB2CF", "amount": 0.25 },
       "exposure": 1.0,
       "sparks": 0.35,
-      "sparkColor": "#FFC27A"
+      "sparkColor": "#FFC27A",
+      "reverb": { "decay": 3.5, "damp": 0.55, "wet": 0.3, "music": 0.0 }
     },
     {
       "id": "portal",
       "name": "Portal de obsidiana",
       "start": 60,
       "end": 105,
-      "transition": {
-        "type": "blend",
-        "seconds": 20
-      },
-      "sky": {
-        "zenith": "#070A12",
-        "horizon": "#3B4A5A",
-        "glow": "#B07A5C",
-        "glowHeight": 0.1,
-        "stars": 0.75
-      },
-      "astro": {
-        "kind": "moon",
-        "azimuth": -8,
-        "elevation": 34,
-        "size": 3.2,
-        "color": "#E8EEF6",
-        "halo": 0.5,
-        "veil": 0.35
-      },
-      "light": {
-        "color": "#C8B9A8",
-        "intensity": 0.9,
-        "azimuth": -8,
-        "elevation": 34
-      },
-      "ambient": {
-        "sky": "#2A3442",
-        "ground": "#1C1410",
-        "intensity": 0.6
-      },
-      "fog": {
-        "color": "#34404F",
-        "density": 0.014,
-        "heightFalloff": 0.04
-      },
-      "sand": {
-        "color": "#7A5C50",
-        "ripple": 1.0,
-        "glint": 0.8
-      },
-      "mist": {
-        "color": "#5C5A63",
-        "opacity": 0.32
-      },
-      "dust": {
-        "color": "#E8C9A8",
-        "amount": 0.3
-      },
+      "transition": { "type": "blend", "seconds": 20 },
+      "sky": { "zenith": "#070A12", "horizon": "#3B4A5A", "glow": "#B07A5C", "glowHeight": 0.1, "stars": 0.75 },
+      "astro": { "kind": "moon", "azimuth": -8, "elevation": 34, "size": 3.2, "color": "#E8EEF6", "halo": 0.5, "veil": 0.35 },
+      "light": { "color": "#C8B9A8", "intensity": 0.9, "azimuth": -8, "elevation": 34 },
+      "ambient": { "sky": "#2A3442", "ground": "#1C1410", "intensity": 0.6 },
+      "fog": { "color": "#34404F", "density": 0.014, "heightFalloff": 0.04 },
+      "sand": { "color": "#7A5C50", "ripple": 1.0, "glint": 0.8 },
+      "mist": { "color": "#5C5A63", "opacity": 0.32 },
+      "dust": { "color": "#E8C9A8", "amount": 0.3 },
       "exposure": 1.0,
-      "portal": {
-        "igniteStart": 60,
-        "igniteEnd": 100,
-        "crossing": 105
-      },
+      "portal": { "igniteStart": 60, "igniteEnd": 100, "crossing": 105, "veins": 0.0 },
       "sparks": 0.55,
-      "sparkColor": "#FFB868"
+      "sparkColor": "#FFB868",
+      "reverb": { "decay": 5.0, "damp": 0.45, "wet": 0.38, "music": 0.04 }
     },
     {
       "id": "monolitos",
       "name": "Campo de monólitos",
       "start": 105,
       "end": 170,
-      "transition": {
-        "type": "portal"
-      },
-      "sky": {
-        "zenith": "#160D0B",
-        "horizon": "#5E3219",
-        "glow": "#9A5428",
-        "glowHeight": 0.18,
-        "stars": 0.25
-      },
-      "astro": {
-        "kind": "none"
-      },
-      "light": {
-        "color": "#E09458",
-        "intensity": 0.6,
-        "azimuth": 62,
-        "elevation": 16
-      },
-      "ambient": {
-        "sky": "#5A3A26",
-        "ground": "#26170E",
-        "intensity": 0.55
-      },
-      "fog": {
-        "color": "#43271A",
-        "density": 0.019,
-        "heightFalloff": 0.03
-      },
-      "sand": {
-        "color": "#7A5434",
-        "ripple": 0.7,
-        "glint": 0.35
-      },
-      "mist": {
-        "color": "#7A4E30",
-        "opacity": 0.4
-      },
-      "dust": {
-        "color": "#A87448",
-        "amount": 0.8
-      },
+      "transition": { "type": "portal" },
+      "sky": { "zenith": "#160D0B", "horizon": "#5E3219", "glow": "#9A5428", "glowHeight": 0.18, "stars": 0.25 },
+      "astro": { "kind": "none" },
+      "light": { "color": "#E09458", "intensity": 0.6, "azimuth": 62, "elevation": 16 },
+      "ambient": { "sky": "#5A3A26", "ground": "#26170E", "intensity": 0.55 },
+      "fog": { "color": "#43271A", "density": 0.019, "heightFalloff": 0.03 },
+      "sand": { "color": "#7A5434", "ripple": 0.7, "glint": 0.35 },
+      "mist": { "color": "#7A4E30", "opacity": 0.4 },
+      "dust": { "color": "#A87448", "amount": 0.8 },
       "exposure": 0.85,
       "sparks": 0.45,
-      "sparkColor": "#FF9A48"
+      "sparkColor": "#FF9A48",
+      "reverb": { "decay": 4.0, "damp": 0.35, "wet": 0.4, "music": 0.03 }
     },
     {
       "id": "ondas",
       "name": "Ondas de pedra",
       "start": 170,
       "end": 220,
-      "transition": {
-        "type": "blend",
-        "seconds": 10
-      },
-      "sky": {
-        "zenith": "#070B14",
-        "horizon": "#1A2A33",
-        "glow": "#3E5560",
-        "glowHeight": 0.1,
-        "stars": 0.6
-      },
-      "astro": {
-        "kind": "planet",
-        "azimuth": -18,
-        "elevation": 22,
-        "size": 16,
-        "color": "#BFC2BE",
-        "halo": 0.22,
-        "veil": 0.85,
-        "appear": 32,
-        "vanish": 24
-      },
-      "light": {
-        "color": "#9FB2C8",
-        "intensity": 0.55,
-        "azimuth": -18,
-        "elevation": 22
-      },
-      "ambient": {
-        "sky": "#1A2632",
-        "ground": "#1A100C",
-        "intensity": 0.45
-      },
-      "fog": {
-        "color": "#121C24",
-        "density": 0.014,
-        "heightFalloff": 0.03
-      },
-      "sand": {
-        "color": "#5A4A40",
-        "ripple": 1.0,
-        "glint": 0.3
-      },
-      "mist": {
-        "color": "#2A3A44",
-        "opacity": 0.3
-      },
-      "dust": {
-        "color": "#8899AA",
-        "amount": 0.2
-      },
+      "transition": { "type": "blend", "seconds": 10 },
+      "sky": { "zenith": "#070B14", "horizon": "#1A2A33", "glow": "#3E5560", "glowHeight": 0.1, "stars": 0.6 },
+      "astro": { "kind": "planet", "azimuth": -18, "elevation": 22, "size": 16, "color": "#BFC2BE", "halo": 0.22, "veil": 0.85, "appear": 32, "vanish": 24 },
+      "light": { "color": "#9FB2C8", "intensity": 0.55, "azimuth": -18, "elevation": 22 },
+      "ambient": { "sky": "#1A2632", "ground": "#1A100C", "intensity": 0.45 },
+      "fog": { "color": "#121C24", "density": 0.014, "heightFalloff": 0.03 },
+      "sand": { "color": "#5A4A40", "ripple": 1.0, "glint": 0.3 },
+      "mist": { "color": "#2A3A44", "opacity": 0.3 },
+      "dust": { "color": "#8899AA", "amount": 0.2 },
       "exposure": 1.0,
       "sparks": 0.3,
-      "sparkColor": "#A8D8FF"
+      "sparkColor": "#A8D8FF",
+      "reverb": { "decay": 6.0, "damp": 0.5, "wet": 0.42, "music": 0.05 }
     },
     {
       "id": "quebra",
       "name": "Quebra",
       "start": 220,
       "end": 260,
-      "transition": {
-        "type": "blend",
-        "seconds": 8
-      },
-      "sky": {
-        "zenith": "#020305",
-        "horizon": "#11151C",
-        "glow": "#1B212B",
-        "glowHeight": 0.08,
-        "stars": 0.4
-      },
-      "astro": {
-        "kind": "moon",
-        "azimuth": 0,
-        "elevation": 12,
-        "size": 2.6,
-        "color": "#8C939E",
-        "halo": 0.25,
-        "veil": 0.6
-      },
-      "light": {
-        "color": "#7C8594",
-        "intensity": 0.25,
-        "azimuth": 0,
-        "elevation": 12
-      },
-      "ambient": {
-        "sky": "#0C1016",
-        "ground": "#05070A",
-        "intensity": 0.35
-      },
-      "fog": {
-        "color": "#0D1117",
-        "density": 0.012,
-        "heightFalloff": 0.05
-      },
-      "sand": {
-        "color": "#3C434E",
-        "ripple": 0.15,
-        "glint": 0.6
-      },
-      "mist": {
-        "color": "#1C222C",
-        "opacity": 0.25
-      },
-      "dust": {
-        "color": "#AAB2BF",
-        "amount": 0.6
-      },
+      "transition": { "type": "blend", "seconds": 8 },
+      "sky": { "zenith": "#020305", "horizon": "#11151C", "glow": "#1B212B", "glowHeight": 0.08, "stars": 0.4 },
+      "astro": { "kind": "moon", "azimuth": 0, "elevation": 12, "size": 2.6, "color": "#8C939E", "halo": 0.25, "veil": 0.6 },
+      "light": { "color": "#7C8594", "intensity": 0.25, "azimuth": 0, "elevation": 12 },
+      "ambient": { "sky": "#0C1016", "ground": "#05070A", "intensity": 0.35 },
+      "fog": { "color": "#0D1117", "density": 0.012, "heightFalloff": 0.05 },
+      "sand": { "color": "#3C434E", "ripple": 0.15, "glint": 0.6 },
+      "mist": { "color": "#1C222C", "opacity": 0.25 },
+      "dust": { "color": "#AAB2BF", "amount": 0.6 },
       "exposure": 0.5,
       "sparks": 0.7,
       "sparkColor": "#C8D4FF",
@@ -333,80 +317,36 @@
         "waveSpeed": 2.2,
         "spin": 1.6,
         "spinFrom": 272,
-        "break": [
-          261,
-          292
-        ]
-      }
+        "break": [261, 292]
+      },
+      "reverb": { "decay": 8.0, "damp": 0.3, "wet": 0.5, "music": 0.08 }
     },
     {
       "id": "fogo",
       "name": "Portal de fogo",
       "start": 260,
       "end": 300,
-      "transition": {
-        "type": "blend",
-        "seconds": 6
-      },
-      "sky": {
-        "zenith": "#0E0D10",
-        "horizon": "#2A1210",
-        "glow": "#B3201A",
-        "glowHeight": 0.06,
-        "stars": 0.15
-      },
-      "astro": {
-        "kind": "none"
-      },
-      "light": {
-        "color": "#FF5A1F",
-        "intensity": 0.6,
-        "azimuth": 0,
-        "elevation": 6
-      },
-      "ambient": {
-        "sky": "#1A0F0E",
-        "ground": "#0E0D10",
-        "intensity": 0.45
-      },
-      "fog": {
-        "color": "#1C1012",
-        "density": 0.025,
-        "heightFalloff": 0.06
-      },
-      "sand": {
-        "color": "#2A2426",
-        "ripple": 0.3,
-        "glint": 0.5
-      },
-      "mist": {
-        "color": "#3A2420",
-        "opacity": 0.5
-      },
-      "dust": {
-        "color": "#FF7A3A",
-        "amount": 0.7
-      },
+      "transition": { "type": "blend", "seconds": 6 },
+      "sky": { "zenith": "#0E0D10", "horizon": "#2A1210", "glow": "#B3201A", "glowHeight": 0.06, "stars": 0.15 },
+      "astro": { "kind": "none" },
+      "light": { "color": "#FF5A1F", "intensity": 0.6, "azimuth": 0, "elevation": 6 },
+      "ambient": { "sky": "#1A0F0E", "ground": "#0E0D10", "intensity": 0.45 },
+      "fog": { "color": "#1C1012", "density": 0.025, "heightFalloff": 0.06 },
+      "sand": { "color": "#2A2426", "ripple": 0.3, "glint": 0.5 },
+      "mist": { "color": "#3A2420", "opacity": 0.5 },
+      "dust": { "color": "#FF7A3A", "amount": 0.7 },
       "exposure": 1.0,
       "sparks": 1.0,
-      "sparkColor": "#FF7A30"
+      "sparkColor": "#FF7A30",
+      "reverb": { "decay": 3.0, "damp": 0.6, "wet": 0.35, "music": 0.03 }
     },
     {
       "id": "arcos",
       "name": "Arcos vermelhos",
       "start": 300,
       "end": 390,
-      "transition": {
-        "type": "blend",
-        "seconds": 4
-      },
-      "sky": {
-        "zenith": "#060A16",
-        "horizon": "#0B1224",
-        "glow": "#D2261E",
-        "glowHeight": 0.04,
-        "stars": 0.5
-      },
+      "transition": { "type": "blend", "seconds": 4 },
+      "sky": { "zenith": "#060A16", "horizon": "#0B1224", "glow": "#D2261E", "glowHeight": 0.04, "stars": 0.5 },
       "astro": {
         "kind": "moon",
         "azimuth": 0,
@@ -414,11 +354,7 @@
         "size": 14,
         "color": "#C9CCD3",
         "halo": 0.3,
-        "second": {
-          "azimuth": 28,
-          "elevation": 38,
-          "size": 2.4
-        },
+        "second": { "azimuth": 28, "elevation": 38, "size": 2.4 },
         "veil": 0.85,
         "appear": 32,
         "set": {
@@ -429,108 +365,65 @@
           "color": "#B49A8A"
         }
       },
-      "light": {
-        "color": "#AEB4C2",
-        "intensity": 0.7,
-        "azimuth": 0,
-        "elevation": 20
-      },
-      "ambient": {
-        "sky": "#121A30",
-        "ground": "#3A0E0C",
-        "intensity": 0.55
-      },
-      "fog": {
-        "color": "#2A2E3A",
-        "density": 0.024,
-        "heightFalloff": 0.04
-      },
-      "sand": {
-        "color": "#7A2A1E",
-        "ripple": 0.9,
-        "glint": 0.4
-      },
-      "mist": {
-        "color": "#3A1A22",
-        "opacity": 0.3
-      },
-      "dust": {
-        "color": "#D2261E",
-        "amount": 0.3
-      },
+      "light": { "color": "#AEB4C2", "intensity": 0.7, "azimuth": 0, "elevation": 20 },
+      "ambient": { "sky": "#121A30", "ground": "#3A0E0C", "intensity": 0.55 },
+      "fog": { "color": "#2A2E3A", "density": 0.024, "heightFalloff": 0.04 },
+      "sand": { "color": "#7A2A1E", "ripple": 0.9, "glint": 0.4 },
+      "mist": { "color": "#3A1A22", "opacity": 0.3 },
+      "dust": { "color": "#D2261E", "amount": 0.3 },
       "exposure": 1.0,
       "sparks": 0.5,
       "sparkColor": "#FFB070",
       "levitate": {
-        "_comentario": "As pedras (grandes e pequenas) começam a levitar em from (s), com a lua a pôr-se: arrancam devagar durante ramp s e depois vão abrandando até à sua altura, a rodar devagar. height: altura média a que sobem (m; cada pedra entre ~0,6× e 1,2×); rise: quanto demoram a subir (s; aos 2× rise já subiram ~86%); spin: rotação lenta (×, 0 = sem rotação).",
+        "_comentario": "As pedras (grandes e pequenas) começam a levitar a partir de from (s), com a lua a pôr-se, não todas ao mesmo tempo: vão arrancando ao longo de spread segundos, primeiro os seixos e por fim as rochas gigantes, por manchas irregulares do terreno. Cada uma arranca devagar durante ramp s e depois vai abrandando até à sua altura, a rodar devagar. height: altura média a que sobem (m; cada pedra entre ~0,6× e 1,2×); rise: quanto demoram a subir (s; aos 2× rise já subiram ~86%); spin: rotação lenta (×, 0 = sem rotação); drift: quanto ficam a boiar depois de subir (sobe e desce, deriva e balança; ×, 0 = paradas).",
         "from": 312,
         "ramp": 20,
+        "spread": 40,
         "height": 15,
         "rise": 30,
-        "spin": 1
-      }
+        "spin": 1,
+        "drift": 1
+      },
+      "reverb": { "decay": 6.5, "damp": 0.4, "wet": 0.45, "music": 0.05 }
     },
     {
       "id": "amanhecer",
       "name": "Amanhecer",
       "start": 390,
       "end": 420,
-      "transition": {
-        "type": "blend",
-        "seconds": 18
-      },
-      "sky": {
-        "zenith": "#0C1426",
-        "horizon": "#5A3A44",
-        "glow": "#B0604A",
-        "glowHeight": 0.08,
-        "stars": 0.2
-      },
-      "astro": {
-        "kind": "sun",
-        "azimuth": 0,
-        "elevation": -0.5,
-        "size": 3.0,
-        "color": "#FFD0A0",
-        "halo": 0.6,
-        "veil": 0.3
-      },
-      "light": {
-        "color": "#C08A70",
-        "intensity": 0.5,
-        "azimuth": 0,
-        "elevation": 3
-      },
-      "ambient": {
-        "sky": "#2A3048",
-        "ground": "#2A1E1E",
-        "intensity": 0.5
-      },
-      "fog": {
-        "color": "#2A2430",
-        "density": 0.022,
-        "heightFalloff": 0.03
-      },
-      "sand": {
-        "color": "#6A5048",
-        "ripple": 1.0,
-        "glint": 0.4
-      },
-      "mist": {
-        "color": "#4A3A44",
-        "opacity": 0.3
-      },
-      "dust": {
-        "color": "#C89A88",
-        "amount": 0.3
-      },
+      "transition": { "type": "blend", "seconds": 18 },
+      "sky": { "zenith": "#0C1426", "horizon": "#5A3A44", "glow": "#B0604A", "glowHeight": 0.08, "stars": 0.2 },
+      "astro": { "kind": "sun", "azimuth": 0, "elevation": -0.5, "size": 3.0, "color": "#FFD0A0", "halo": 0.6, "veil": 0.3 },
+      "light": { "color": "#C08A70", "intensity": 0.5, "azimuth": 0, "elevation": 3 },
+      "ambient": { "sky": "#2A3048", "ground": "#2A1E1E", "intensity": 0.5 },
+      "fog": { "color": "#2A2430", "density": 0.022, "heightFalloff": 0.03 },
+      "sand": { "color": "#6A5048", "ripple": 1.0, "glint": 0.4 },
+      "mist": { "color": "#4A3A44", "opacity": 0.3 },
+      "dust": { "color": "#C89A88", "amount": 0.3 },
       "exposure": 0.95,
-      "fadeOut": {
-        "start": 414,
-        "end": 420
-      },
       "sparks": 0.15,
-      "sparkColor": "#FFC090"
+      "sparkColor": "#B8D0FF",
+      "reverb": { "decay": 4.0, "damp": 0.6, "wet": 0.3, "music": 0.0 }
+    },
+    {
+      "id": "revelacao",
+      "name": "Revelação",
+      "start": 420,
+      "end": 520,
+      "transition": { "type": "blend", "seconds": 30 },
+      "sky": { "zenith": "#020306", "horizon": "#05070A", "glow": "#0A0E14", "glowHeight": 0.02, "stars": 1.0 },
+      "astro": { "kind": "sun", "azimuth": 0, "elevation": -40, "size": 3.0, "color": "#FFD0A0", "halo": 0.0, "veil": 0.0 },
+      "light": { "color": "#8A9CB8", "intensity": 0.45, "azimuth": 35, "elevation": 55 },
+      "ambient": { "sky": "#161C26", "ground": "#0A0C10", "intensity": 0.6 },
+      "fog": { "color": "#06080B", "density": 0.004, "heightFalloff": 0.004 },
+      "sand": { "color": "#3E3A38", "ripple": 1.0, "glint": 0.3 },
+      "mist": { "color": "#161A20", "opacity": 0.0 },
+      "dust": { "color": "#8A98A8", "amount": 0.12 },
+      "exposure": 1.0,
+      "fadeOut": { "start": 510, "end": 520 },
+      "sparks": 0.0,
+      "sparkColor": "#B8D0FF",
+      "reverb": { "decay": 12.0, "damp": 0.35, "wet": 0.55, "music": 0.6 }
     }
   ]
 }

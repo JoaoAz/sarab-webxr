@@ -1,0 +1,70 @@
+{
+ "rocks": [
+  {
+   "slug": "boulder_01",
+   "verts": 57932,
+   "tris": 54124,
+   "texture": "boulder_01_diff.jpg",
+   "dims": [
+    0.696,
+    0.5493,
+    1
+   ]
+  },
+  {
+   "slug": "namaqualand_boulder_02",
+   "verts": 6009,
+   "tris": 9001,
+   "texture": "namaqualand_boulder_02_diff.jpg",
+   "dims": [
+    1,
+    0.3468,
+    0.4874
+   ]
+  },
+  {
+   "slug": "coastal_cliff_04",
+   "verts": 6036,
+   "tris": 9001,
+   "texture": "coastal_cliff_04_diff.jpg",
+   "dims": [
+    1,
+    0.1267,
+    0.2775
+   ]
+  },
+  {
+   "slug": "namaqualand_cliff_02",
+   "verts": 6555,
+   "tris": 9000,
+   "texture": "namaqualand_cliff_02_diff.jpg",
+   "dims": [
+    1,
+    0.3543,
+    0.3255
+   ]
+  },
+  {
+   "slug": "namaqualand_boulder_03",
+   "verts": 4809,
+   "tris": 9000,
+   "texture": "namaqualand_boulder_03_diff.jpg",
+   "dims": [
+    0.7844,
+    0.4808,
+    1
+   ]
+  },
+  {
+   "slug": "rock_09",
+   "verts": 4894,
+   "tris": 9000,
+   "texture": "rock_09_diff.jpg",
+   "dims": [
+    0.5117,
+    0.2273,
+    1
+   ]
+  }
+ ]
+}

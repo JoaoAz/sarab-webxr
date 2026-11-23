@@ -33,9 +33,7 @@ export class Hud {
 export class Clock {
   constructor(element, startOn = false) {
     this.el = element;
-    let saved = null;
-    try { saved = localStorage.getItem('sarab-relogio'); } catch { /* sem armazenamento */ }
-    this.on = startOn || saved === '1';
+    this.on = startOn;
     this.canvas = document.createElement('canvas'); this.canvas.width = 512; this.canvas.height = 128;
     this.ctx = this.canvas.getContext('2d');
     this.texture = new THREE.CanvasTexture(this.canvas); this.texture.colorSpace = THREE.SRGBColorSpace;
@@ -47,13 +45,12 @@ export class Clock {
   attach(camera) { camera.add(this.mesh); }
   toggle() {
     this.on = !this.on; this.text = '';
-    try { localStorage.setItem('sarab-relogio', this.on ? '1' : '0'); } catch { /* sem armazenamento */ }
     return this.on;
   }
-  // Botões dos comandos (gatilho, punho, A/B/X/Y; o clique do manípulo não conta): liga ou desliga ao carregar. Devolve true se mudou.
+  // Botões A/B/X/Y dos comandos (gatilho e punho ficam para as mãos): liga ou desliga ao carregar.
   pollButtons(session) {
     let any = false;
-    for (const src of session?.inputSources ?? []) (src.gamepad?.buttons ?? []).forEach((b, i) => { if (b.pressed && i !== 2 && i !== 3) any = true; });
+    for (const src of session?.inputSources ?? []) (src.gamepad?.buttons ?? []).forEach((b, i) => { if (b.pressed && i >= 4) any = true; });
     const changed = any && !this.pressed;
     this.pressed = any;
     if (changed) this.toggle();

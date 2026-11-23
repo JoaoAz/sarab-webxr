@@ -2,7 +2,7 @@
 // Infinitamente longe (cúpula que segue a câmara), por isso não tem costuras nem escala errada em estéreo.
 // O mesmo material serve o interior do portal com os parâmetros da fase seguinte (ver scenes/portal.js).
 import * as THREE from 'three';
-import { NOISE, GAZE, FAMILY_DEFINES } from './shaderlib.js';
+import { NOISE, GAZE, FAMILY_DEFINES, TUBE_COMMON, GRADE, GRADE_END } from './shaderlib.js';
 
 export const SKY_FUNCTION = /* glsl */ `
 uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGlow; uniform float uGlowHeight; uniform float uStars;
@@ -41,16 +41,19 @@ vec3 body(vec3 dir, vec3 centre, float size, float kindMoon, float kindPlanet, f
   if (size <= 0.0) return vec3(0.0);
   vec3 dc = discCoords(dir, centre, size);
   float r = length(dc.xy);
+  // Tamanho de um pixel no disco: evita cintilação nos astros pequenos (sol, lua pequena).
+  float aa = clamp(fwidth(r), 1e-4, 0.25);
+  float detail = 1.0 - smoothstep(0.004, 0.03, aa);
   float ang = acos(clamp(dot(dir, centre), -1.0, 1.0));
   float haloR = radians(size) * 0.5;
   // Halo largo (e maior quando se olha para o astro: família astros, propriedade grow).
   float grow = 1.0 + 1.5 * gaze;
   float veil = uAstroVeil;
   vec3 col = colour * halo * (0.6 * exp(-ang / (haloR * (2.5 + 2.0 * veil) * grow)) + (0.25 + 0.35 * veil) * exp(-ang / (haloR * (9.0 + 6.0 * veil) * grow)));
-  if (dc.z > 0.0 && r < 1.0) {
-    vec3 n = vec3(dc.xy, sqrt(1.0 - r * r));
+  if (dc.z > 0.0 && r < 1.0 + 2.0 * aa) {
+    vec3 n = vec3(dc.xy, sqrt(max(0.0, 1.0 - r * r)));
     vec2 uv = dc.xy * 3.0;
-    float maria = fbm(uv + 4.0) * 0.6 + fbm(uv * 3.1) * 0.25;
+    float maria = fbm(uv + 4.0) * 0.6 + mix(0.125, fbm(uv * 3.1), detail) * 0.25;
     float moonAlb = 0.62 + 0.38 * smoothstep(0.35, 0.65, maria) - 0.18 * smoothstep(0.55, 0.75, fbm(uv * 1.7 + 9.0));
     // Num disco grande o ruído largo sozinho parece desfocado: junta-se relevo fino e nítido (só se o disco
     // tiver tamanho para se ver).
@@ -76,7 +79,7 @@ vec3 body(vec3 dir, vec3 centre, float size, float kindMoon, float kindPlanet, f
     surface = mix(surface, glowCol, veil * 0.4);
     float wisp = smoothstep(0.35, 0.8, fbm(dc.xy * 1.3 + vec2(uSkyTime * 0.015, uSkyTime * 0.004)));
     surface = mix(surface, glowCol * 0.8, veil * 0.55 * wisp);
-    float edge = smoothstep(1.0, 0.985 - 0.09 * veil, r);
+    float edge = smoothstep(1.0 + aa, min(0.985 - 0.09 * veil, 1.0 - 1.5 * aa), r);
     col = mix(col, surface, edge * (1.0 - 0.25 * veil));
     cover = edge * (1.0 - 0.3 * veil);
   }
@@ -108,7 +111,7 @@ vec3 skyColour(vec3 dir) {
   float towards = 0.5 + 0.5 * dot(normalize(vec3(dir.x, 0.0, dir.z) + 1e-5), normalize(vec3(uAstroDir.x, 0.0, uAstroDir.z) + 1e-5));
   col += uGlow * exp(-max(y, 0.0) / max(uGlowHeight, 0.01)) * (0.35 + 0.65 * towards) * 0.6;
   float starMask = smoothstep(0.02, 0.25, y) * uStars;
-  col += stars(dir) * starMask;
+  if (starMask > 0.0) col += stars(dir) * starMask;
   float cover1, cover2;
   vec3 a = body(dir, uAstroDir, uAstroSize, uAstroKind.x, uAstroKind.y, uAstroKind.z, uAstroColor, uAstroHalo, uAstroGaze, cover1);
   vec3 b = body(dir, uSecondDir, uSecondSize, 1.0, 0.0, 0.0, uAstroColor * 0.9, uAstroHalo * 0.6, 0.0, cover2);
@@ -160,18 +163,24 @@ const FRAG = /* glsl */ `
 ${NOISE}
 ${FAMILY_DEFINES}
 ${GAZE}
+${TUBE_COMMON}
+${GRADE}
 ${SKY_FUNCTION}
+uniform vec3 uCameraPos;
 varying vec3 vDir;
 void main() {
-  vec3 col = skyColour(normalize(vDir));
+  if (ghostDiscard(true)) discard;
+  vec3 dir = normalize(vDir);
+  vec3 col = skyColour(dir);
+  vec3 far = uCameraPos + dir * 5000.0;
+  col = simFail(far) > 0.5 ? kTunnelFog : glitchColour(col, far);
   gl_FragColor = vec4(col, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  ${GRADE_END}
 }`;
 
 export class Sky {
   constructor(shared) {
-    this.uniforms = { ...skyUniforms(), u_point: shared.u_point, u_respond: shared.u_respond, u_trail: shared.u_trail };
+    this.uniforms = { ...skyUniforms(), uCameraPos: shared.uCameraPos, uTube: shared.uTube, uTube2: shared.uTube2, uGrade: shared.uGrade, u_point: shared.u_point, u_respond: shared.u_respond, u_trail: shared.u_trail };
     this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, depthWrite: false, depthTest: true, side: THREE.BackSide });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), this.material);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 100;   // depois do chão e das pedras opacas: só se pintam os pixels de céu que se veem

@@ -38,6 +38,7 @@ function flatten(p) {
     dustColor: hexLinear(p.dust.color), dustAmount: p.dust.amount,
     exposure: p.exposure ?? 1, astroFade: 1,
     sparks: p.sparks ?? 0, sparkFall: p.sparkFall ?? 0, sparkColor: hexLinear(p.sparkColor || '#FFB868'),
+    reverbDecay: p.reverb?.decay ?? 2.5, reverbDamp: p.reverb?.damp ?? 0.5, reverbWet: p.reverb?.wet ?? 0.25, reverbMusic: p.reverb?.music ?? 0,
   };
   for (const k of ASTRO_KINDS) o['astro_' + k] = a.kind === k ? 1 : 0;
   return o;
@@ -115,7 +116,9 @@ export class Timeline {
     // Astros grandes entram e saem muito devagar (astro.appear / astro.vanish, em segundos, no timeline.json),
     // por cima do apagar/acender curto das transições.
     const i = this.phaseIndex(t), p = this.phases[i];
-    const shown = JSON.stringify(o.astroDir) === JSON.stringify(p.params.astroDir) && o.astroSize === p.params.astroSize ? p : this.phases[i - 1];
+    // Compara tamanho e tipo (a direção é renormalizada na mistura e não servia).
+    const same = o.astroSize === p.params.astroSize && o.astro_moon === p.params.astro_moon && o.astro_planet === p.params.astro_planet && o.astro_sun === p.params.astro_sun;
+    const shown = same ? p : this.phases[i - 1];
     const a = shown?.astro;
     if (!a) return o;
     let r = o;
@@ -176,4 +179,84 @@ export class Timeline {
     const p = this.phase(t), next = this.phases[p.index + 1];
     return `${p.name}${next ? ` → ${next.name} em ${(next.start - t).toFixed(1)} s` : ''}`;
   }
+}
+
+const smooth01 = (a, b, t) => {
+  const x = Math.min(1, Math.max(0, (t - a) / Math.max(b - a, 1e-3)));
+  return x * x * (3 - 2 * x);
+};
+
+// O final (timeline.json «tube»): o deserto era uma simulação e falha aos glitches até só restar o túnel.
+export function tubeAt(timeline, t) {
+  const s = { invert: 0, ghost: 0, detune: 1, radius: 900, colour: 0, frozen: -1, systems: 0, lift: 0, tunnel: false };
+  const j = timeline?.doc?.tube;
+  if (!j) return s;
+  s.radius = j.radius ?? 900;
+  const freeze = j.freezeFrom ?? 404, gone = j.shrinkTo ?? 458, shrink = j.shrinkFrom ?? 446;
+  if (t >= freeze) s.frozen = freeze;
+  s.colour = smooth01(j.colourFrom ?? 409, j.colourFull ?? 432, t);
+  const fullAt = j.fullAt ?? 0.35;
+  const a0 = j.attack ?? 0.25, a1 = j.attackPerSecond ?? 0.2;
+  const b0 = j.release ?? 0.5, b1 = j.releasePerSecond ?? 0.4;
+  const ghostLead = j.ghostLead ?? 1.2, ghostMax = j.ghost ?? 0.35;
+  const invLen = j.invert ?? 0.35;
+  let fail = 0;
+  if (Array.isArray(j.dropouts)) {
+    for (const [s0, len] of j.dropouts) {
+      const il = invLen * (0.5 + 0.5 * Math.min(len, 1)), f0 = s0 + il;
+      const depth = Math.min(1, len / fullAt), A = a0 + a1 * Math.min(len, 2), B = b0 + b1 * Math.min(len, 2);
+      fail = Math.max(fail, depth * smooth01(f0, f0 + A, t) * (1 - smooth01(f0 + A + len, f0 + A + len + B, t)));
+      s.ghost = Math.max(s.ghost, ghostMax * Math.sqrt(depth) * smooth01(s0 - ghostLead, s0, t) * (1 - smooth01(f0 + A + len, f0 + A + len + B + 0.4, t)));
+      s.invert = Math.max(s.invert, Math.sqrt(depth) * smooth01(s0, s0 + 0.015, t) * (1 - smooth01(f0, f0 + A, t)));
+      s.colour = Math.max(s.colour, 0.85 * depth * smooth01(f0, f0 + A, t) * (1 - smooth01(f0 + A + len, f0 + A + len + B + 1, t)));
+    }
+  }
+  s.ghost = Math.max(Math.max(s.ghost, fail), smooth01(shrink, gone, t));
+  if (t >= gone) { s.ghost = 1; s.invert = 0; }
+  const dt0 = j.detuneFrom ?? 404, two = Math.PI * 2;
+  const sag = 1 - 0.07 * smooth01(dt0, gone - 6, t) - 0.08 * smooth01(gone - 6, gone, t);
+  s.detune = sag * (1 - (0.0207 * Math.cos(two * 0.55 * t) + 0.032 * Math.cos(two * 1.7 * t + 1)) * smooth01(dt0, gone, t));
+  s.tunnel = s.ghost > 0.001;
+  s.systems = smooth01(j.systemsFrom ?? 400, j.systemsFull ?? 402, t);
+  s.lift = s.radius * (j.lift ?? 0) * smooth01(j.liftFrom ?? 495, j.liftTo ?? 550, t);
+  return s;
+}
+
+// Tom da imagem (timeline.json «grade»): [preto e branco, contraste, vermelho].
+export function gradeAt(timeline, t) {
+  const keys = timeline?.doc?.grade?.keys;
+  if (!Array.isArray(keys)) return [0, 0, 0];
+  for (let i = 0; i + 1 < keys.length; ++i) {
+    const t0 = keys[i][0], t1 = keys[i + 1][0];
+    if (t < t0 || t > t1) continue;
+    let k = t1 > t0 ? (t - t0) / (t1 - t0) : 1;
+    k = k * k * (3 - 2 * k);
+    return [0, 1, 2].map((c) => keys[i][c + 1] + (keys[i + 1][c + 1] - keys[i][c + 1]) * k);
+  }
+  return [0, 0, 0];
+}
+
+// Nuvem aos pés (timeline.json «footCloud»): { opacity, radius, thickness }.
+export function footCloudAt(timeline, t) {
+  const f = timeline?.doc?.footCloud;
+  if (!f) return { opacity: 0, radius: 2.6, thickness: 0.45 };
+  let opacity = f.opacity ?? 0.85;
+  const radius = f.radius ?? 2.6, thickness = f.thickness ?? 0.45;
+  const k = f.keys;
+  if (Array.isArray(k) && k.length) {
+    let m = k[k.length - 1][1];
+    if (t <= k[0][0]) m = k[0][1];
+    else {
+      for (let i = 0; i + 1 < k.length; ++i) {
+        const t0 = k[i][0], t1 = k[i + 1][0];
+        if (t >= t0 && t < t1) {
+          const x = t1 > t0 ? (t - t0) / (t1 - t0) : 1;
+          m = k[i][1] + (k[i + 1][1] - k[i][1]) * x;
+          break;
+        }
+      }
+    }
+    opacity *= m;
+  }
+  return { opacity, radius, thickness };
 }

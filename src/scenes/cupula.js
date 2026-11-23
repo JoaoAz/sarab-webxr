@@ -9,6 +9,7 @@
 // 3) o pouco que resta recolhe para a lua, rodando no sentido anti-horário, e apaga-se.
 import * as THREE from 'three';
 import { direction } from '../timeline.js';
+import { TUBE_COMMON, GRADE, GRADE_END } from '../shaderlib.js';
 
 const VERT = /* glsl */ `
 varying vec3 vDir;
@@ -18,6 +19,8 @@ void main() {
   gl_Position = vec4(p.xy, p.w * 0.99999, p.w);
 }`;
 const FRAG = /* glsl */ `
+${TUBE_COMMON}
+${GRADE}
 uniform vec3 uCentre; uniform vec3 uU; uniform vec3 uV;
 uniform float uEdge;      // até onde vai a malha de escamas (rad a partir da lua)
 uniform float uReach;     // até onde vão as linhas radiais (rad)
@@ -40,6 +43,7 @@ float keep(float i) {
   return w;
 }
 void main() {
+  if (ghostDiscard(true)) discard;
   vec3 d = normalize(vDir);
   float ct = clamp(dot(d, uCentre), -1.0, 1.0), th0 = acos(ct);
   // Ao recolher, o desenho encolhe para a lua: lê-se o padrão mais para fora do que o sítio real.
@@ -91,8 +95,7 @@ void main() {
   vec3 col = uColor * pattern * core * wave * moon * horizon * uLevel * (0.88 + 0.24 * uBass);
   if (max(col.r, max(col.g, col.b)) < 0.0015) discard;
   gl_FragColor = vec4(col, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  ${GRADE_END}
 }`;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -108,7 +111,7 @@ export class Dome {
     const U = new THREE.Vector3().crossVectors(centre, new THREE.Vector3(0, 1, 0)).normalize();
     const V = new THREE.Vector3().crossVectors(U, centre).normalize();
     this.uniforms = { uCentre: { value: centre }, uU: { value: U }, uV: { value: V }, uEdge: { value: 0 }, uReach: { value: 0 }, uLevel: { value: 0 }, uWave: { value: 0 }, uOpen: { value: 0 }, uLevels: { value: 0 }, uShrink: { value: 0 }, uSpin: { value: 0 },
-      uBass: shared.uBass, uRings: { value: c.rings ?? 34 }, uCells: { value: c.cells ?? 96 }, uColor: { value: new THREE.Color(c.color ?? '#DCE6F2') } };
+      uBass: shared.uBass, uGrade: shared.uGrade, uTube: shared.uTube, uTube2: shared.uTube2, uRings: { value: c.rings ?? 34 }, uCells: { value: c.cells ?? 96 }, uColor: { value: new THREE.Color(c.color ?? '#DCE6F2') } };
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, side: THREE.BackSide }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false;

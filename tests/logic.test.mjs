@@ -2,8 +2,9 @@
 // Uso: node tests/logic.test.mjs
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { Timeline } from '../src/timeline.js';
+import { Timeline, tubeAt, gradeAt, footCloudAt } from '../src/timeline.js';
 import { analyseBand, BeatClock, ChordMap, PointMusic, pointNote, SCALES } from '../src/audio.js';
+import { snapNote } from '../src/hand-music.js';
 import { Gaze, ResponseProfile, F, P } from '../src/gaze.js';
 
 let passed = 0;
@@ -17,10 +18,23 @@ test('fases contíguas e a cobrir a duração', () => {
   assert.equal(tl.phases.at(-1).end, tl.duration);
   assert.equal(tl.phase(0).id, 'limiar'); assert.equal(tl.phase(104.99).id, 'portal'); assert.equal(tl.phase(105).id, 'monolitos');
 });
-test('dolly a 1,5 m/s e abranda no amanhecer', () => {
+test('dolly a 3 m/s e abranda para 0,4 m/s no amanhecer e túnel', () => {
   assert.ok(Math.abs(tl.travelled(100) - 100 * tl.speed(50)) < 0.01);
   assert.ok(Math.abs(tl.timeAtDistance(tl.travelled(250)) - 250) < 0.06);
-  assert.ok(tl.speed(415) < 0.5 && tl.speed(419.9) < 0.05);
+  assert.ok(Math.abs(tl.speed(415) - 0.4) < 0.01 && Math.abs(tl.speed(500) - 0.4) < 0.01);
+});
+test('final (túnel), tons por fase (grade) e nuvem aos pés (footCloud)', () => {
+  const before = tubeAt(tl, 350), mid = tubeAt(tl, 418.5), after = tubeAt(tl, 430);
+  assert.equal(before.tunnel, false); assert.equal(before.ghost, 0);
+  assert.equal(mid.tunnel, true); assert.ok(mid.ghost > 0 && mid.detune < 1);
+  assert.equal(after.tunnel, true); assert.equal(after.ghost, 1); assert.equal(after.invert, 0);
+  const gDome = gradeAt(tl, 270), gArcos = gradeAt(tl, 350), gEnd = gradeAt(tl, 430);
+  assert.equal(gDome[0], 1); assert.ok(gDome[1] > 0.5);
+  assert.ok(gArcos[2] > 0.5);
+  assert.deepEqual(gEnd, [0, 0, 0]);
+  assert.ok(footCloudAt(tl, 100).opacity > 0.8);
+  assert.equal(footCloudAt(tl, 425).opacity, 0);
+  assert.ok([2, 4, 5, 9, 10].includes(snapNote(0, [2, 4, 5, 9, 10], 50) % 12));
 });
 test('transição «portal» sem corte (passa devagar para a fase nova); «blend» mistura', () => {
   const a = tl.params(104.99), b = tl.params(105.0), c = tl.params(105 + 60);

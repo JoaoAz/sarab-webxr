@@ -23,8 +23,14 @@ export function makeShared() {
     uNoise: { value: noiseTexture() },         // rede de valores ao acaso para o ruído barato (TNOISE)
     uBeat: { value: 0 },                       // pulso visual (0..1, < 3 Hz)
     uBass: { value: 0 },                       // nível atual dos graves (0..1)
-    uLevitate: { value: 0 },
-    uLevitateCfg: { value: new THREE.Vector3(15, 30, 1) },   // altura média (m), tempo de subida (s), rotação (×)                   // levitação das pedras: segundos «efetivos» desde o início (0 = no chão)
+    uFade: { value: 1 },                       // fade final para preto (0..1)
+    uLevitate: { value: 0 },                   // levitação das pedras: segundos desde o início (0 = no chão)
+    uLevitateCfg: { value: new THREE.Vector3(15, 30, 1) },    // altura média (m), tempo de subida (s), rotação (×)
+    uLevitateTiming: { value: new THREE.Vector2(20, 40) },    // x: arranque (ramp s), y: espalhamento (spread s)
+    uFloat: { value: 1 },                      // quanto flutuam as pedras levitadas (drift)
+    uGrade: { value: new THREE.Vector4(0, 0, 0, 0) },         // x: preto e branco, y: contraste, z: vermelho (0..1)
+    uTube: { value: new THREE.Vector4(0, 900, 0, 1e6) },      // x: negativo (0..1), y: raio (m), z: tempo da faixa
+    uTube2: { value: new THREE.Vector4(0, 0, 0, 0) },         // x: túnel ligado, y: sistemas, z: cor falhada, w: sobreposição (1 = só túnel)
     u_point: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     u_respond: { value: Array.from({ length: 17 }, () => new THREE.Vector4()) },
     u_trail: { value: Array.from({ length: 13 }, () => new THREE.Vector4()) },
@@ -154,10 +160,103 @@ vec3 bumpNormal(vec3 pos, vec3 n, float h, float strength) {
   vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
   float det = dot(dpx, r1);
   vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
-  return normalize(abs(det) * n - strength * grad);
+  vec3 b = abs(det) * n - strength * grad;
+  float l2 = dot(b, b);
+  return l2 > 1e-20 ? b * inversesqrt(l2) : n;
 }
 // Quanto detalhe cabe num pixel a esta escala (1 = nítido, 0 = mais fino do que o pixel): evita cintilação.
 float detailFade(vec2 uv, float freq) { vec2 w = fwidth(uv) * freq; return 1.0 - smoothstep(0.12, 0.45, max(w.x, w.y)); }
+`;
+
+// Levitação escalonada: cada pedra arranca à sua hora por manchas irregulares do terreno e tamanho.
+export const LEVITATE = /* glsl */ `
+uniform float uLevitate; uniform vec3 uLevitateCfg; uniform vec2 uLevitateTiming; uniform float uFloat;
+float levitateTime(vec2 xz, float size01, float seed) {
+  float e = uLevitate;
+  if (e <= 0.0) return 0.0;
+  float wave = 0.6 * vnoise(xz * 0.03 + 3.7) + 0.4 * vnoise(xz * 0.11 + 11.3);
+  float order = clamp((0.46 * size01 + 0.36 * wave + 0.18 * seed - 0.12) / 0.74, 0.0, 1.0);
+  float d = e - uLevitateTiming.y * order;
+  if (d <= 0.0) return 0.0;
+  float r = max(uLevitateTiming.x * (0.6 + 0.7 * fract(seed * 5.3)), 0.01);
+  return d < r ? d * d / (2.0 * r) : d - 0.5 * r;
+}
+`;
+
+// O final: o deserto era uma simulação e falha até só ficar o túnel tecnológico.
+// Parte segura para vertex shaders (sem gl_FragCoord).
+export const TUBE_VERT_COMMON = /* glsl */ `
+uniform vec4 uTube;
+uniform vec4 uTube2;
+const float kDeckW = 45.0;
+const float kPitH = 3.2;
+const vec3 kTunnelFog = vec3(0.0);
+vec3 tunnelPos(vec3 p) {
+  float R = uTube.y, th = p.x / R, h = sin(0.5 * th);
+  return vec3((R - p.y) * sin(th), 2.0 * R * h * h + p.y * cos(th), p.z);
+}
+`;
+export const TUBE_COMMON = /* glsl */ `
+${TUBE_VERT_COMMON}
+float simFail(vec3 worldPos) { return step(0.999, uTube2.w); }
+vec3 glitchColour(vec3 col, vec3 worldPos) {
+  float k = uTube2.z;
+  if (k > 0.0) {
+    float l = dot(col, vec3(0.3, 0.59, 0.11));
+    vec3 grey = vec3(l) * vec3(0.82, 0.9, 1.05) * 1.15;
+    col = mix(col, grey, k);
+  }
+  if (uTube.x > 0.0) col = mix(col, clamp(vec3(0.11) - (col - 0.02) * 4.0, vec3(0.0), vec3(0.2)), uTube.x);
+  return col;
+}
+// Dupla exposição em WebGL2 (substitui gl_SampleMask do Vulkan): matriz de Bayer 4×4 em xadrez, complementar entre deserto e túnel.
+float bayer4(vec2 px) {
+  vec2 p = mod(floor(px), 4.0);
+  vec2 lo = mod(p, 2.0), hi = floor(p * 0.5);
+  float b2a = abs(lo.x - lo.y) * 2.0 + lo.y;
+  float b2b = abs(hi.x - hi.y) * 2.0 + hi.y;
+  return (b2a * 4.0 + b2b + 0.5) / 16.0;
+}
+bool ghostDiscard(bool desert) {
+  float w = uTube2.w;
+  if (desert) return w >= 0.999 || (w > 0.001 && bayer4(gl_FragCoord.xy) < w);
+  return w <= 0.001 || (w < 0.999 && bayer4(gl_FragCoord.xy) >= w);
+}
+`;
+
+export const TUBE_FOG = /* glsl */ `
+vec3 tunnelFog(vec3 col, vec3 realPos) {
+  float dist = length(realPos - uCameraPos);
+  float f = 1.0 - exp(-0.0006 * dist);
+  float far = smoothstep(2600.0, 6100.0, abs(realPos.z - uCameraPos.z));
+  return mix(col, kTunnelFog, max(f, far * far * (3.0 - 2.0 * far)));
+}
+`;
+
+// Tom da imagem toda (timeline.json «grade»): preto e branco na cúpula, vermelho nos Arcos.
+export const GRADE = /* glsl */ `
+uniform vec4 uGrade;
+vec3 applyGrade(vec3 color) {
+  if (uGrade.x + uGrade.y + uGrade.z > 0.001) {
+    float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    color = mix(color, vec3(lum), uGrade.x);
+    vec3 p = sqrt(max(color, vec3(0.0)));
+    const float pivot = 0.38;
+    vec3 lo = pivot * pow(p / pivot, vec3(1.0 + 1.6 * uGrade.y));
+    vec3 hi = 1.0 - (1.0 - pivot) * pow(max(1.0 - p, vec3(0.0)) / (1.0 - pivot), vec3(1.0 + 1.6 * uGrade.y));
+    p = mix(lo, hi, step(pivot, p));
+    color = p * p;
+    float l2 = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    vec3 red = mix(vec3(0.42, 0.04, 0.03), vec3(1.0, 0.42, 0.22), clamp(sqrt(max(l2, 0.0)) * 1.25, 0.0, 1.0)) * l2 * 2.1;
+    color = mix(color, red, uGrade.z);
+  }
+  return clamp(color, 0.0, 1.0);
+}
+`;
+export const GRADE_END = /* glsl */ `
+  #include <tonemapping_fragment>
+  gl_FragColor.rgb = applyGrade(gl_FragColor.rgb);
+  #include <colorspace_fragment>
 `;
 
 // Pedra erodida procedimental: cor com manchas e estratos, poros, fissuras, grão fino, arestas gastas e pó

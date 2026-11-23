@@ -11,7 +11,7 @@ export class Rig {
     this.timeline = timeline;
     this.dolly = new THREE.Group(); this.dolly.name = 'dolly';
     this.calib = new THREE.Group(); this.calib.name = 'calib';
-    this.camera = new THREE.PerspectiveCamera(72, aspect, 0.05, 3000);
+    this.camera = new THREE.PerspectiveCamera(72, aspect, 0.05, 16000);
     this.camera.rotation.order = 'YXZ';
     this.dolly.add(this.calib); this.calib.add(this.camera);
     this.look = { yaw: 0, pitch: 0 };
@@ -25,7 +25,7 @@ export class Rig {
   }
   travelled(t) { return this.timeline.travelled(t); }
   // Desktop: aplicar rato e WASD.
-  updateDesktop(t, dt) {
+  updateDesktop(t, dt, lift = 0) {
     const speed = (this.keys.has('ShiftLeft') ? 8 : 2.5) * dt;
     const f = new THREE.Vector3(-Math.sin(this.look.yaw), 0, -Math.cos(this.look.yaw)), r = new THREE.Vector3(-f.z, 0, f.x);
     if (this.keys.has('KeyW')) this.offset.addScaledVector(f, speed);
@@ -34,7 +34,7 @@ export class Rig {
     if (this.keys.has('KeyA')) this.offset.addScaledVector(r, -speed);
     if (this.keys.has('KeyE')) this.offset.y += speed;
     if (this.keys.has('KeyQ')) this.offset.y -= speed;
-    this.dolly.position.set(0, 0, -this.travelled(t));
+    this.dolly.position.set(0, lift, -this.travelled(t));
     this.calib.position.set(this.offset.x, this.timeline.eyeHeight + this.offset.y, this.offset.z);
     this.calib.quaternion.identity();
     this.camera.position.set(0, 0, 0);
@@ -55,16 +55,16 @@ export class Rig {
   // Nos primeiros 1,5 s a colocação repete-se a cada frame (o tracking do Quest ainda assenta). Depois, se a
   // cabeça ficar mais de 0,6 m acima ou abaixo da altura dos olhos durante 1 s (a pessoa está sentada, isto só
   // acontece se o espaço de referência mudou), volta a colocar-se.
-  updateVR(t, pose) {
+  updateVR(t, pose, lift = 0) {
     if (pose && !pose.emulatedPosition && performance.now() < this.settleUntil) this.calibrated = false;
     if (!this.calibrated && pose) { this.calibrate(pose.transform); this.calibrations = (this.calibrations || 0) + 1; }
-    this.dolly.position.set(0, 0, -this.travelled(t));
+    this.dolly.position.set(0, lift, -this.travelled(t));
     this.dolly.updateMatrixWorld(true);
     if (pose) {
       const m = new THREE.Matrix4().fromArray(pose.transform.matrix);
       this.headWorld.multiplyMatrices(this.calib.matrixWorld, m);
       const y = this.headWorld.elements[13];
-      const off = Math.abs(y - this.timeline.eyeHeight) > 0.6;
+      const off = Math.abs(y - (this.timeline.eyeHeight + lift)) > 0.6;
       this.offFrames = off ? (this.offFrames || 0) + 1 : 0;
       if (this.offFrames > 72) { this.calibrated = false; this.offFrames = 0; this.onRecalibrate?.('altura'); }
     }

@@ -1,8 +1,16 @@
 # Sarāb (WebXR, three.js r187)
 
-Viagem VR sentada de ~7 min por um deserto noturno, para o browser do Quest 3. A câmara avança sozinha; cada fase muda em tempos fixos lidos de `public/data/timeline.json`; os detalhes seguem os graves da faixa; a pedra, a areia e a bruma respondem ao olhar como no Prismatic.
+Viagem VR sentada de ~8 min 40 s (520 s) por um deserto noturno até à revelação do túnel tecnológico, atualizada a par da versão nativa (`sarab-native`), para o browser do Quest 3 e desktop. A câmara avança sozinha sobre uma nuvem aos pés; cada fase muda em tempos fixos lidos de `public/data/timeline.json`; a música toca em camadas sincronizadas (`musica`, `batida`, `tubo`) acompanhadas por fontes espaciais HRTF e reverberação por fase; as mãos em WebXR (ou comandos) interagem com o som e tocam notas depois do portal.
 
-Esta versão cobre o primeiro bloco do plano: **F1 (base técnica)**, **F2 (Limiar com aspeto final)** e **F3 (portal de obsidiana e travessia)**. As fases seguintes (monólitos, ondas de pedra, quebra, portal de fogo, arcos, amanhecer) já têm céu, luz, nevoeiro e cor próprios e um greybox que reage aos ataques, à espera da F4. A música é uma **faixa provisória** gerada pelo próprio projeto, com as secções da cronologia, até haver a faixa final (vr-synth + ACE-Step).
+### Novidades sincronizadas com `sarab-native`
+
+- **Final — Revelação do túnel (`src/scenes/tunnel.js`, 06:52–08:40)**: o deserto revela ser uma simulação que congela, perde cor, desafina no som e falha em dupla exposição / negativo até restar o túnel tecnológico gigante (raio 900 m, 6,4 km, blocos 3D com pistões lentos, costelas, condutas, convés de chapas e grelhas sobre fosso iluminado).
+- **Mãos e gestos (`src/hands.js`, `src/hand-music.js`, `public/data/gestos.json`)**: mãos anatómicas translúcidas (`public/models/hand/{left,right}.glb`) com estrelas em paralaxe e nebulosas tingidas pela fase (simples antes do portal e no fim do túnel), partículas dos dedos, pontos das fontes de som à volta do peito (`proximidade` e `pinca-arrastar` com ducking) e música das mãos (apontar toca marimba/sino na grelha de semicolcheias filtrada por acordes; estalar os dedos dá um sopro grave). Em desktop, `?maos` liga mãos sintéticas de ensaio.
+- **Som em camadas + som espacial (`src/audio.js`, `src/ambient.worklet.js`, `src/synth.worklet.js`)**: camadas sincronizadas (`sarab-resto.ogg`, `sarab-batida.ogg`, `sarab-tubo.ogg`), fontes procedurais (`wind`, `drone`, `shimmer`, `rumble`) e eventos com HRTF, atenuação e absorção de agudos com a distância, reverberação Householder por fase (`phases[].reverb`) e desafinação sincronizada na falha da simulação.
+- **Nuvem aos pés (`src/footcloud.js`)** com 4 camadas turbulentas em rotação oposta (`footCloud` no `timeline.json`).
+- **Tons por fase (`grade`)**: preto e branco de alto contraste durante a malha de luz (04:00–04:58) e tons vermelhos durante a levitação (05:12–06:42).
+- **Portal de obsidiana (`src/scenes/portal.js`)**: muralha contínua de ±540 m assente nas dunas, fotografia de rocha triplanar, sulcos talhados com paralaxe e abertura fechada por membrana líquida ondulante; poeira e centelhas aspiradas para o portal no início (`suction`).
+- **Terreno, rochas e atmosfera**: 4 níveis de detalhe com encaixe suave sem fendas (`terrain.js`), pedras gastas pelo vento com sombras de contacto AO, rochas digitalizadas com pré-passagem de profundidade, base sempre opaca fundida na cor do chão, levitação escalonada que parte do chão ao aproximar e flutuação sem gravidade (`drift`), bruma apenas nas zonas baixas e astros pequenos sem cintilar.
 
 ## Como abrir
 

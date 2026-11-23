@@ -1,0 +1,30 @@
+{
+  "_comentario": "Gestos das mãos → som. Mudar aqui não precisa de recompilar: basta voltar a abrir. Cada fonte com lugar no espaço tem um «ponto» de luz ao alcance do braço, na direção de onde ela soa (um mapa em miniatura à volta do peito). Os gestos só contam com a mão levantada (zona), para que os braços caídos não mexam no som.",
+  "smooth": 0.14,
+  "_comentario_zona": "zone: altura da palma em relação aos olhos (m). Abaixo do primeiro valor a mão não conta; acima do segundo conta por inteiro.",
+  "zone": [-0.55, -0.38],
+  "handles": {
+    "_comentario": "near/far: raio (m) a que ficam os pontos das fontes próximas e das distantes; grab: a que distância (m) a pinça agarra um ponto; return: segundos para a fonte voltar ao lugar depois de largada (0 = fica onde a deixaram); color e glow: cor e brilho dos pontos; duck: enquanto um ponto está agarrado, quanto baixam as outras fontes para essa se ouvir sozinha (0 a 1; a música baixa metade disso).",
+    "near": 0.3, "far": 0.62, "grab": 0.12, "return": 0,
+    "color": "#FFE2B8", "glow": 0.5, "duck": 0.6
+  },
+  "hands": {
+    "_comentario": "As mãos são translúcidas, com estrelas e nebulosas por dentro. colors: as três cores da nebulosa (fundo, clara das pontas dos dedos, acento); opacity: quanto a mão tapa o que está atrás (0 a 1); stars: quantidade de luz das estrelas; nebula: brilho da nebulosa; rest: quanto se veem com a mão caída (0 a 1); particles: fragmentos que se soltam dos dedos com o movimento (0 desliga); color e glow: cor e brilho desses fragmentos; orientations: false se os dedos aparecerem torcidos (passa a calcular a rotação dos ossos só pelas posições); afterPortal: segundo da travessia do portal; antes dele as mãos são simples (sem galáxia nem rasto), não há pontos das fontes nem som das mãos; simEndFrom/simEnd: no túnel, enquanto a simulação se desfaz, as mãos voltam a ser simples da mesma maneira; ambient: a partir de ambientFrom (s, o portal) e ao longo de ambientRamp segundos, quanto as três cores puxam para as da fase (nevoeiro, luz, brilho do horizonte), 0 a 1.",
+    "colors": ["#7A3BFF", "#2FB6FF", "#FF4FC8"], "opacity": 0.45, "stars": 1.0, "nebula": 1.0,
+    "color": "#BFD8FF", "glow": 0.55, "rest": 0.45, "particles": 1.0, "orientations": true,
+    "ambient": 0.8, "ambientFrom": 100, "ambientRamp": 20, "afterPortal": 105, "simEndFrom": 420.5, "simEnd": 422
+  },
+  "music": {
+    "_comentario": "Música das mãos (como no Prismatic Pontos). Apontar: esticar o braço para a frente toca notas na grelha das semicolcheias, no tom da música (escala filtrada pelos acordes de cada compasso); a altura da nota segue a elevação do braço (mais alto, mais agudo). Mão esquerda marimba, direita sino; o som vem de distance metros na direção apontada. Mão aberta toca mais forte. Estalo de dedos (polegar e médio): um sopro grave na mão, com a nota pela altura da mão. reach: distância horizontal cabeça-palma (m) onde o apontar começa e fica inteiro. baseLeft/baseRight/snapBase: nota MIDI mais grave de cada um (62 = ré 4). chords: mapa de acordes (gerado com tools/music/chord_map.py; refazer quando a faixa mudar). bpm e offset: tempo da faixa e segundo do primeiro tempo. gain: volume dos instrumentos; reverb: quanto vai para a reverberação da fase.",
+    "enabled": true, "point": true, "snap": true,
+    "reach": [0.35, 0.55], "distance": 3.0,
+    "baseLeft": 62, "baseRight": 74, "snapBase": 50,
+    "chords": "audio/sarab-provisoria.chords.json", "bpm": 136, "offset": 0.43,
+    "gain": 0.25, "reverb": 0.35
+  },
+  "_comentario_mappings": "gesture: proximidade (distância dos dedos ao ponto da fonte, m) · abertura (0 punho fechado a 1 mão aberta) · altura (palma em relação aos olhos, m) · pinca (0 a 1) · pinca-arrastar (agarra o ponto mais perto e leva a fonte para onde a mão for; afastar a mão do peito afasta a fonte). hand: esquerda, direita ou ambas. target: id de uma fonte ou camada, lista de ids, «fontes» (todas as que têm lugar), «musica» (as camadas) ou «proxima» (a fonte cujo ponto está junto da mão). param: gain (multiplica o volume), cutoff (filtro passa-baixo, Hz), pitch (altura, só nas fontes geradas) ou position. in: intervalo do gesto; out: valores correspondentes; curve: lin, exp ou suave.",
+  "mappings": [
+    { "gesture": "proximidade", "hand": "ambas", "target": "fontes", "param": "gain", "in": [0.3, 0.06], "out": [1.0, 3.0], "curve": "suave" },
+    { "gesture": "pinca-arrastar", "hand": "ambas", "target": "fontes", "param": "position" }
+  ]
+}
