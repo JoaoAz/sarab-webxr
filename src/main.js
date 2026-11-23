@@ -59,12 +59,12 @@ async function preload() {
       device.installRuntime({ forceInstall: true });
       window.__xrDevice = device;
     }
-    progress('timeline', 0, 'A ler a cronologia…');
+    progress('timeline', 0, 'Reading the timeline…');
     timeline = await Timeline.load(ASSETS + 'data/timeline.json');
     progress('timeline', 1);
 
     audio = new AudioEngine();
-    progress('audio', 0.1, 'A carregar a música…');
+    progress('audio', 0.1, 'Loading the music…');
     const a = timeline.doc.audio;
     let loadedLayers = false;
     if (Array.isArray(a.layers) && a.layers.length) {
@@ -76,18 +76,18 @@ async function preload() {
       trackSource = 'final';
       if (!bytes) { bytes = await tryFetch(ASSETS + 'audio/sarab-provisoria.ogg'); trackSource = 'provisória'; }
       if (bytes) {
-        progress('audio', 0.7, 'A descodificar a música…');
+        progress('audio', 0.7, 'Decoding the music…');
         await audio.load(bytes);
       } else {
         trackSource = 'provisória (gerada)';
-        progress('audio', 0.2, 'A gerar a faixa provisória…');
+        progress('audio', 0.2, 'Generating the provisional track…');
         provisionalBuffer = await renderProvisional({ duration: timeline.duration, sampleRate: audio.ctx.sampleRate, onProgress: (x) => progress('audio', 0.2 + 0.8 * x) });
         audio.setBuffer(provisionalBuffer);
       }
     }
     progress('audio', 1);
 
-    progress('analysis', 0, 'A analisar os graves…');
+    progress('analysis', 0, 'Analysing the bass…');
     analysis = await analyseBass(audio.buffer, { lowHz: a.bassLowHz, highHz: a.bassHighHz, windowMs: a.windowMs, minGapSeconds: a.minGapSeconds });
     beats = new BeatClock(analysis);
     progress('analysis', 1);
@@ -106,7 +106,7 @@ async function preload() {
     music = new PointMusic(new ChordMap(chords));
     music.enabled = !params.has('nonotes');
 
-    progress('build', 0.2, 'A construir o deserto…');
+    progress('build', 0.2, 'Building the desert…');
     await new Promise((r) => setTimeout(r, 0));
     rig = new Rig(timeline, window.innerWidth / window.innerHeight);
     world = new World(renderer, timeline, { debugCubes: DEBUG || params.has('greybox'), assets: ASSETS });
@@ -126,7 +126,7 @@ async function preload() {
     xr = new XR(renderer);
     size();
 
-    progress('build', 1, 'A compilar os shaders…');
+    progress('build', 1, 'Compiling shaders…');
     const samples = [...timeline.phases.map((p) => Math.min(p.start + 3, timeline.duration - 1)), 418, 430];
     for (let i = 0; i < samples.length; ++i) {
       step(samples[i], 1 / 60, null, null, true);
@@ -135,13 +135,13 @@ async function preload() {
     }
     startAt = Number(params.get('t')) || 0;
     step(startAt, 1 / 60, null, null, true);
-    progress('warm', 1, `Pronto · faixa ${trackSource} · ${analysis.onsets.length} ataques`);
-    startButton.disabled = false; startButton.textContent = 'Começar';
+    progress('warm', 1, DEBUG ? `Ready · track ${trackSource} · ${analysis.onsets.length} onsets` : 'Ready');
+    startButton.disabled = false; startButton.textContent = 'Start';
     $('tools').hidden = !DEBUG;
     if (await XR.supported()) { vrButton.hidden = false; vrButton.disabled = false; }
   } catch (e) {
     console.error(e);
-    status.textContent = `Não foi possível carregar: ${e.message}`;
+    status.textContent = `Could not load: ${e.message}`;
   }
 }
 
@@ -237,7 +237,7 @@ function finish() {
   log.flush();
   if (xr.session) xr.end();
   document.exitPointerLock?.();
-  overlay.hidden = false; status.textContent = 'Fim.'; startButton.textContent = 'Recomeçar';
+  overlay.hidden = false; status.textContent = 'The end.'; startButton.textContent = 'Restart';
   $('tools').hidden = false; $('wav').hidden = !provisionalBuffer && trackSource !== 'provisória (gerada)';
   $('lock').hidden = true;
 }
@@ -284,12 +284,12 @@ vrButton.addEventListener('click', async () => {
   try {
     await xr.enter({
       scale,
-      onEnd: () => { rig.calibrated = false; rig.stopVR(); renderer.xr.setReferenceSpace(null); gaze.mode = 'mouse'; size(); log.event('xr_exit', currentT, null, {}); if (!ended) { overlay.hidden = false; audio.pause(); status.textContent = 'Em pausa.'; startButton.textContent = 'Continuar'; startAt = audio.offset; } },
+      onEnd: () => { rig.calibrated = false; rig.stopVR(); renderer.xr.setReferenceSpace(null); gaze.mode = 'mouse'; size(); log.event('xr_exit', currentT, null, {}); if (!ended) { overlay.hidden = false; audio.pause(); status.textContent = 'Paused.'; startButton.textContent = 'Continue'; startAt = audio.offset; } },
       onReset: () => { rig.calibrated = false; log.event('xr_recenter', currentT, currentXR, {}); },
     });
   } catch (e) {
     console.error(e);
-    status.textContent = `Não foi possível entrar em VR: ${e.message}`;
+    status.textContent = `Could not enter VR: ${e.message}`;
     return;
   }
   rig.startVR(world.scene); gaze.mode = 'vr'; lastDiag = 0; clock.pressed = true;

@@ -24,7 +24,7 @@ if (process.env.ROUTE_CDN) {
   });
 }
 await page.goto(url + (url.includes('?') ? '&' : '?') + (process.env.QUERY ?? 'debug'));
-await page.waitForFunction(() => window.__sarab?.ready() || /Não foi possível/.test(document.getElementById('status').textContent), null, { timeout: 240000 });
+await page.waitForFunction(() => window.__sarab?.ready() || /Não foi possível|Could not/.test(document.getElementById('status').textContent), null, { timeout: 240000 });
 const status = await page.textContent('#status');
 console.log('estado:', status);
 const shots = JSON.parse(process.env.SHOTS || '[]');
