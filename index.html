@@ -29,7 +29,9 @@
     /* ---- ecrã inicial ---- */
     #overlay { position: fixed; inset: 0; z-index: 2; overflow-y: auto; overflow-x: hidden;
       background: radial-gradient(ellipse 70% 50% at 78% 18%, rgba(255, 196, 106, 0.07), transparent 70%), var(--paper); }
-    .page { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto auto; padding: 0 var(--gutter); --p: 0; }
+    /* Fundo oculto: só aparece por instantes onde o rato passa (revelar.js). */
+    .revelar { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0; }
+    .page { position: relative; z-index: 1; min-height: 100%; display: grid; grid-template-rows: auto 1fr auto auto; padding: 0 var(--gutter); --p: 0; }
 
     /* barra de cima: o nome à esquerda e o X à direita */
     .top { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 22px 0 18px; font-size: 13px; }
@@ -141,6 +143,8 @@
 <body>
   <canvas id="scene"></canvas>
   <div id="overlay">
+    <canvas class="revelar" aria-hidden="true" data-video="./media/fundo-oculto.mp4" data-imagem="./media/fundo-oculto.jpg"
+            data-raio="220" data-feather="0.85" data-intensidade="0.75" data-duracao="1.1" data-pixel="48" data-inverter="0"></canvas>
     <main class="page" id="controls">
       <header>
         <div class="top">
@@ -206,6 +210,7 @@
   <button id="lock" hidden>Click to look around with the mouse again</button>
   <div id="hud" hidden></div>
   <div id="clock" hidden></div>
+  <script type="module" src="./src/revelar.js"></script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
